@@ -1,0 +1,41 @@
+{
+  "summary": "Iteration 4: tested Nearby devices (scan/network/invite), the Alexa skill hook and the live remote control WebSocket on the backend (new pytest file, 12 tests: 11 pass, 1 real failure). Tested the Alexa page, the Nearby card and the Remote UI with Playwright. Everything core works: the scan finds the pod itself as a paired KRAI PC, invite returns 400/409, the Alexa token, skill-id and applicationId guard and timestamp checks work, the real LLM answer reaches the chat, 'para todo' triggers the stop and ends live sessions, remote frames are 1280-wide JPEGs, and click/move from both the WS and the UI really move the Xvfb mouse. Main problems: 'para todo' is often not caught as a stop because of how the interaction model splits the phrase, the stop pattern is too broad, and a tz-naive timestamp causes a 500.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/alexa/hook/{token} (voice stop)", "issue": "The interaction model's sample 'para {orden}' means Alexa sends only 'todo' as the slot when the user says 'para todo'. The page tells users to say '...que pare todo', and through 'que {orden}' that arrives as 'pare todo'. STOP_RE (^(para|parar|detén|deten|detener|stop)) matches neither 'todo' nor 'pare todo', so the emergency stop is NOT triggered and the phrase goes to the LLM chat instead. Verified with a regex check against the code.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/alexa/hook/{token}", "issue": "STOP_RE is too broad. 'para de copiar archivos' or 'parar la música en el pc' match and fire a FULL emergency stop. Match only whole phrases like 'para todo', 'detén todo' or 'para'."},
+      {"endpoint": "POST /api/alexa/hook/{token}", "issue": "A timestamp without a timezone (e.g. '2026-12-03T23:10:00') returns 500 with 'TypeError: can't subtract offset-naive and offset-aware datetimes'. Only ValueError is caught. Fix: if ts.tzinfo is None, add tzinfo=utc, or also catch TypeError and return 400."},
+      {"endpoint": "POST /api/alexa/hook/{token} (OrdenIntent)", "issue": "The real LLM answer to 'dime cuántos PCs tengo' took more than the 6.5s wait, so Alexa said 'Entendido, estoy en ello...' and the answer only appeared in the chat. That is acceptable, but simple questions rarely get spoken back. The LLM answer also repeated itself ('Tienes 1 PC conectado... Tienes 1 PC vinculado...')."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Alexa skill id input", "issue": "The field uses value={skill || data.skill_id}, so once an ID is saved the user cannot empty it: deleting everything brings the saved value back. The Guardar button is also disabled when the field is empty, so the skill-id guard cannot be removed from the UI.", "selector": "[data-testid='alexa-skill-id-input']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Remote click on the frame", "issue": "In the first UI run, page.mouse.click on remote-frame sent no move/down/up messages (other inputs were sent). It did not happen again: a second run sent move/down/up with correct scaled coordinates and the Xvfb mouse moved to (100,100). The backend had hot-reloaded at about that time (1012 restart caused by the test file being saved under backend/tests). Treat as unconfirmed/flaky.", "affected_selectors": ["[data-testid='remote-frame']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_krai_iter4.py", "/app/test_reports/pytest/iter4.xml"],
+  "action_items": [
+    "Fix how the voice stop is detected: either remove the 'para {orden}' sample and add a dedicated StopAllIntent (samples: 'para todo', 'pare todo', 'detén todo', 'detenlo todo'), or match the slot against whole phrases (todo|pare todo|para todo|detén todo...). Also make STOP_RE match the whole phrase so 'para de copiar archivos' does not stop everything.",
+    "Alexa hook: treat a timestamp without timezone as UTC (or catch TypeError) and return 400, not 500.",
+    "Alexa page: let the user clear or remove the saved skill ID."
+  ],
+  "critical_code_review_comments": [
+    "routes_nearby.alexa_hook: run_chat_task is started with asyncio.create_task; if Alexa times out the task keeps running, which is fine. The hook has no rate limit, though, and the token is the only secret.",
+    "routes_remote: the SESSIONS dict is keyed by device_id and the session's user_id comes from the first viewer. This is OK because devices are checked per user. Config messages from any viewer change everyone's stream.",
+    "routes_remote: input is checked against is_stopped on every message (a DB hit per mouse move). Consider caching it.",
+    "The backend's WatchFiles also watches backend/tests/, so saving a test file restarts the backend and disconnects the agent and live sessions. Consider excluding tests/ from reload."
+  ],
+  "updated_files": ["/app/backend/tests/test_krai_iter4.py"],
+  "success_rate": {"backend": "92% (11/12; the failure is the real tz-naive 500 bug)", "frontend": "95%"},
+  "seed_data_creation": "None. The Alexa token for the test user was regenerated several times; skill_id is now 'amzn1.ask.skill.ui-test'. One Alexa chat message was added ('(Alexa) dime cuántos PCs tengo'). An emergency stop was triggered and then resumed: /api/state stopped=false.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run tests/test_krai_iter4.py with -n 0 (the stop test affects other suites). The PC Prueba id is a011528ddd514260a6c1e5e42b8baa8d and the Xvfb mouse can be checked with pyautogui on DISPLAY=:99. The device control page is /pc/<id>, not /dispositivos/<id>. The scan in the pod finds only itself (10.30.8.34). Saving files under backend/tests triggers a backend hot reload.",
+  "rca of the issue": "Voice stop: the interaction model in Alexa.tsx includes the sample 'para {orden}', so Alexa takes 'para' as the sample and fills the slot with 'todo'. The backend's STOP_RE expects the slot itself to start with para/parar/etc. 'pare todo' (the phrasing the help text suggests) is also missing from the pattern. Timestamp 500: datetime.fromisoformat returns a naive datetime when there is no timezone suffix; subtracting it from the aware now() raises TypeError, which is not caught."
+}

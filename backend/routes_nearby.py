@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 import re
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -95,7 +95,7 @@ def _say(text, end=True):
             **({} if end else {"reprompt": {"outputSpeech": {"type": "PlainText", "text": "¿Qué quieres que haga?"}}})}}
 
 
-STOP_RE = re.compile(r"^(para|parar|detén|deten|detener|stop)\b(\s+todo)?", re.I)
+STOP_RE = re.compile(r"^(todo|(para|pare|parar|párate|detén|deten|detener|detenlo|stop)(\s+(lo\s+)?todo)?)[.!]?$", re.I)
 
 
 @router.post("/alexa/hook/{token}")
@@ -111,6 +111,8 @@ async def alexa_hook(token: str, request: Request):
     req = body.get("request") or {}
     try:
         ts = datetime.fromisoformat(req.get("timestamp", "").replace("Z", "+00:00"))
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
         if abs((now() - ts).total_seconds()) > 150:
             raise HTTPException(400, "petición caducada")
     except ValueError:
@@ -129,11 +131,16 @@ async def alexa_hook(token: str, request: Request):
     if name == "AMAZON.HelpIntent":
         return _say("Pídeme cosas como: haz una captura del PC del estudio, o ejecuta la habilidad de exportar fotos. "
                     "Para detenerlo todo di: para todo.", end=False)
+    if name == "StopAllIntent":
+        from routes_control import emergency_stop
+        await log_activity(user_id, "voice", "Orden por voz (Alexa)", "parar todo")
+        await emergency_stop(user_id=user_id)
+        return _say("Hecho. He detenido todo. Para reanudar, pulsa Reanudar en la app.")
     orden = (((intent.get("slots") or {}).get("orden") or {}).get("value") or "").strip()
     if not orden:
         return _say("No te he entendido. ¿Qué quieres que haga?", end=False)
     await log_activity(user_id, "voice", "Orden por voz (Alexa)", orden)
-    if STOP_RE.match(orden):
+    if STOP_RE.match(orden.strip()):
         from routes_control import emergency_stop
         await emergency_stop(user_id=user_id)
         return _say("Hecho. He detenido todo. Para reanudar, pulsa Reanudar en la app.")
@@ -144,7 +151,7 @@ async def alexa_hook(token: str, request: Request):
     task = asyncio.create_task(run_chat_task(user_id, task_id, orden))
     CHAT_TASKS[task_id] = task
     try:
-        await asyncio.wait_for(asyncio.shield(task), 6.5)
+        await asyncio.wait_for(asyncio.shield(task), 7.0)
     except asyncio.TimeoutError:
         return _say("Entendido, estoy en ello. Verás el progreso y el resultado en la app.")
     msg = clean(await db.chat_messages.find_one({"task_id": task_id, "role": "assistant"}))

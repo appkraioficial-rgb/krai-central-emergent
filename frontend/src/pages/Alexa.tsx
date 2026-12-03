@@ -7,13 +7,14 @@ import { Input } from "@/components/ui/input";
 import { API, errMsg, fmtDate, useApi, useFetch } from "@/lib/api";
 
 const CARRIERS = ["haz {orden}", "que {orden}", "ejecuta {orden}", "abre {orden}", "copia {orden}", "busca {orden}", "manda {orden}",
-  "pon {orden}", "dile {orden}", "por favor {orden}", "quiero {orden}", "para {orden}", "dime {orden}", "captura {orden}"];
+  "pon {orden}", "dile {orden}", "por favor {orden}", "quiero {orden}", "dime {orden}", "captura {orden}"];
 const MODEL = {
   interactionModel: {
     languageModel: {
       invocationName: "agente krai",
       intents: [
         { name: "OrdenIntent", slots: [{ name: "orden", type: "AMAZON.SearchQuery" }], samples: CARRIERS },
+        { name: "StopAllIntent", slots: [], samples: ["para todo", "pare todo", "detén todo", "detenlo todo", "parar todo", "que pare todo"] },
         { name: "AMAZON.CancelIntent", samples: [] }, { name: "AMAZON.HelpIntent", samples: [] },
         { name: "AMAZON.StopIntent", samples: [] }, { name: "AMAZON.NavigateHomeIntent", samples: [] },
       ],
@@ -44,8 +45,9 @@ const Step = ({ n, title, children }: any) => (
 export default function Alexa() {
   const api = useApi();
   const { data, reload } = useFetch<any>("/alexa");
-  const [skill, setSkill] = useState("");
+  const [skill, setSkill] = useState<string | null>(null);
   if (!data) return null;
+  const skillValue = skill ?? data.skill_id ?? "";
   const url = data.token ? `${API}/alexa/hook/${data.token}` : "";
   const gen = async () => { try { await api.post("/alexa/token"); reload(); toast.success("Enlace generado"); } catch (e) { toast.error(errMsg(e)); } };
   return (
@@ -77,9 +79,9 @@ export default function Alexa() {
         <Step n={4} title="Protege el enlace con tu ID de skill">
           <p>Cópialo de la lista de skills (empieza por amzn1.ask.skill.). Así solo tu skill puede dar órdenes.</p>
           <div className="flex gap-2">
-            <Input value={skill || data.skill_id} onChange={(e) => setSkill(e.target.value)} placeholder="amzn1.ask.skill.…" className="font-mono text-xs" data-testid="alexa-skill-id-input" />
-            <Button disabled={!skill} className="bg-[#C6F432] text-[#090A0C]" data-testid="alexa-skill-save-btn"
-              onClick={async () => { try { await api.put("/alexa", { skill_id: skill }); toast.success("ID guardado"); setSkill(""); reload(); } catch (e) { toast.error(errMsg(e)); } }}>Guardar</Button>
+            <Input value={skillValue} onChange={(e) => setSkill(e.target.value)} placeholder="amzn1.ask.skill.…" className="font-mono text-xs" data-testid="alexa-skill-id-input" />
+            <Button disabled={skill === null} className="bg-[#C6F432] text-[#090A0C]" data-testid="alexa-skill-save-btn"
+              onClick={async () => { try { await api.put("/alexa", { skill_id: skillValue.trim() }); toast.success(skillValue ? "ID guardado" : "ID quitado"); setSkill(null); reload(); } catch (e) { toast.error(errMsg(e)); } }}>Guardar</Button>
           </div>
           <p className="font-mono text-[11px] text-slate-500">Último uso: {fmtDate(data.last_used_at)}</p>
         </Step>

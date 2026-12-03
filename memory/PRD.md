@@ -31,6 +31,11 @@ App web responsive (PC y móvil) + agente nuevo para Windows. Un solo agente de 
 - Enlaces externos: accesos directos (GitHub, Gmail, Calendario, Drive, Slack, WhatsApp, correo).
 - Motores IA: elegir motor (Claude/OpenAI/Gemini con clave universal o propia cifrada), probar antes de activar, detectar modelos locales (Ollama/LM Studio) en un PC y usarlos para conversar.
 
+## Implementado (2026-12-03, ronda 3)
+- Dispositivos cercanos: un PC vinculado escanea su red (ping, ARP, puertos, fabricante) y lista todo; los PCs con el agente sin vincular se vinculan con un toque aceptando en ese PC (UDP 47800).
+- Alexa: skill privada del usuario → /api/alexa/hook/<token> (+ ID de skill y comprobación de hora); órdenes por voz al chat del agente; «para todo» = parada de emergencia.
+- Control remoto en vivo: pantalla por WebSocket (2-6 fps, JPEG) y ratón/teclado desde cualquier dispositivo; se corta con PARAR TODO o tras 3 min sin actividad.
+
 ## Pendiente / backlog
 - P0: probar con un PC Windows real (capturas, ratón, grabación, pausa por input). Validar Lightroom (paso 4): importar con pantalla; preset/exportar con KRAIBridge.lrplugin (experimental).
 - P1: que el agente use Gmail/Calendario/Drive/Slack/GitHub (conectar cuentas); vista en vivo de pantalla (actualmente solo capturas); arrastrar pasos para ordenarlos; selector de fecha con el estilo de la app.
