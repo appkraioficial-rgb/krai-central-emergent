@@ -191,7 +191,7 @@ function ScreenTab({ deviceId }: { deviceId: string }) {
   );
 }
 
-function TransfersTab() {
+export function TransfersTab() {
   const { data, setData } = useFetch<any[]>("/transfers");
   useLiveEvent((ev) => {
     if (ev.type === "transfer") setData((d) => [ev.item, ...(d || []).filter((x) => x.id !== ev.item.id)]);

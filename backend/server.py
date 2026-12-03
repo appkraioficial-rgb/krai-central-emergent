@@ -18,6 +18,7 @@ from routes_control import router as control_router  # noqa: E402
 from routes_devices import router as devices_router  # noqa: E402
 from routes_schedules import router as schedules_router, scheduler_loop  # noqa: E402
 from routes_skills import router as skills_router  # noqa: E402
+from routes_extra import router as extra_router  # noqa: E402
 from runner import cleanup_after_restart, on_agent_event  # noqa: E402
 
 INDEXES: dict[str, list[IndexModel]] = {
@@ -38,6 +39,9 @@ INDEXES: dict[str, list[IndexModel]] = {
     "chat_messages": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)])],
     "memory": [IndexModel([("user_id", ASCENDING), ("at", DESCENDING)])],
     "user_state": [IndexModel([("user_id", ASCENDING)], unique=True)],
+    "cloud": [IndexModel([("user_id", ASCENDING), ("folder", ASCENDING), ("is_deleted", ASCENDING)])],
+    "clipboard": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)])],
+    "credentials": [IndexModel([("user_id", ASCENDING), ("id", ASCENDING)])],
     "cron_runs": [IndexModel([("run_id", ASCENDING)], unique=True)],
 }
 
@@ -52,7 +56,7 @@ async def ensure_indexes() -> None:
 
 
 app = FastAPI(title="KRAI Central")
-for r in (clerk_router, devices_router, control_router, skills_router, schedules_router):
+for r in (clerk_router, devices_router, control_router, skills_router, schedules_router, extra_router):
     app.include_router(r)
 
 app.add_middleware(

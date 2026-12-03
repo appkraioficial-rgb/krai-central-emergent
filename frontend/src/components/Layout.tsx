@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { UserButton } from "@clerk/react";
 import {
-  Activity, Bell, Bot, CalendarClock, Cpu, GraduationCap, LayoutGrid, Menu, MonitorSmartphone, Sparkles,
+  Activity, ArrowLeftRight, Bell, Bot, CalendarClock, Cpu, GraduationCap, KeyRound, LayoutGrid, Link2, Menu, MonitorSmartphone, Sparkles,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useLive } from "@/lib/live";
@@ -16,8 +16,11 @@ export const NAV = [
   { to: "/dispositivos", label: "Dispositivos", icon: MonitorSmartphone, id: "devices" },
   { to: "/habilidades", label: "Habilidades", icon: Sparkles, id: "skills-library" },
   { to: "/ensenar", label: "Enseñar", icon: GraduationCap, id: "teach-mode" },
+  { to: "/archivos", label: "Transferencias", icon: ArrowLeftRight, id: "files" },
   { to: "/tareas", label: "Tareas programadas", icon: CalendarClock, id: "schedules" },
   { to: "/actividad", label: "Seguridad y registro", icon: Activity, id: "security-logs" },
+  { to: "/credenciales", label: "Credenciales", icon: KeyRound, id: "credentials" },
+  { to: "/conexiones", label: "Enlaces externos", icon: Link2, id: "connections" },
 ];
 const DOCK = [NAV[0], NAV[1], NAV[2], NAV[3]];
 

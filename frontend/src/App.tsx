@@ -16,6 +16,12 @@ import Teach from "@/pages/Teach";
 import Schedules from "@/pages/Schedules";
 import RunDetail from "@/pages/RunDetail";
 import Activity from "@/pages/Activity";
+import CloudPage, { FilesHub } from "@/pages/Cloud";
+import Clipboard from "@/pages/Clipboard";
+import Capture from "@/pages/Capture";
+import Credentials from "@/pages/Credentials";
+import Connections from "@/pages/Connections";
+import Transfers from "@/pages/Transfers";
 
 function Private() {
   return (
@@ -49,6 +55,13 @@ export default function App() {
             <Route path="/tareas" element={<Schedules />} />
             <Route path="/ejecuciones/:id" element={<RunDetail />} />
             <Route path="/actividad" element={<Activity />} />
+            <Route path="/archivos" element={<FilesHub />} />
+            <Route path="/nube" element={<CloudPage />} />
+            <Route path="/envios" element={<Transfers />} />
+            <Route path="/portapapeles" element={<Clipboard />} />
+            <Route path="/captura" element={<Capture />} />
+            <Route path="/credenciales" element={<Credentials />} />
+            <Route path="/conexiones" element={<Connections />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

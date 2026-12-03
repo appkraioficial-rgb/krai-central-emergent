@@ -129,6 +129,11 @@ TOOLS = [
     {"type": "function", "function": {"name": "run_skill", "description": "Ejecuta una habilidad guardada en un PC y espera el resultado",
      "parameters": {"type": "object", "properties": {"skill_id": {"type": "string"}, "device_id": {"type": "string"},
                     "variables": {"type": "object"}}, "required": ["skill_id", "device_id"]}}},
+    {"type": "function", "function": {"name": "list_credentials", "description": "Lista las credenciales guardadas (sin contraseñas)",
+     "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "type_credential", "description": "Escribe en el PC el usuario o la contraseña de una credencial guardada (en el campo que tenga el foco). Pide confirmación al usuario.",
+     "parameters": {"type": "object", "properties": {"credential_id": {"type": "string"}, "device_id": {"type": "string"},
+                    "field": {"type": "string", "enum": ["username", "password"]}}, "required": ["credential_id", "device_id", "field"]}}},
     {"type": "function", "function": {"name": "remember", "description": "Guarda un dato en la memoria permanente del agente",
      "parameters": {"type": "object", "properties": {"fact": {"type": "string"}}, "required": ["fact"]}}},
 ]
@@ -161,6 +166,21 @@ async def _dispatch(user_id, task_id, name, args, plan):
         return [{**d, "online": hub.online(d["id"])} for d in devs]
     if name == "list_skills":
         return await db.skills.find({"user_id": user_id}, {"_id": 0, "id": 1, "name": 1, "description": 1, "variables": 1}).to_list(100)
+    if name == "list_credentials":
+        return await db.credentials.find({"user_id": user_id}, {"_id": 0, "id": 1, "name": 1, "site": 1, "username": 1}).to_list(100)
+    if name == "type_credential":
+        from routes_extra import reveal_secret
+        c = await db.credentials.find_one({"id": args["credential_id"], "user_id": user_id})
+        if not c:
+            return {"error": "Credencial no encontrada"}
+        ok = await request_confirmation(user_id, "use_credential", {"credencial": c["name"], "campo": args["field"]},
+                                        args["device_id"], f"El agente quiere escribir {args['field']} de «{c['name']}»", "Chat")
+        if not ok:
+            return {"error": "El usuario rechazó usar la credencial"}
+        value = c.get("username", "") if args["field"] == "username" else reveal_secret(c)
+        await hub.send_command(user_id, args["device_id"], "type_text", {"text": value}, 60, source="chat")
+        await db.credentials.update_one({"id": c["id"]}, {"$set": {"last_used_at": iso()}})
+        return {"ok": True, "note": "Escrito (el valor no se muestra)"}
     if name == "remember":
         await db.memory.insert_one({"id": new_id(), "user_id": user_id, "fact": args["fact"][:500], "at": iso()})
         return {"ok": True}

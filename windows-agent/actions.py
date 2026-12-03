@@ -281,13 +281,25 @@ def plugin(p):
     return fn(p.get("params") or {})
 
 
+def set_clipboard(p):
+    import pyperclip
+    pyperclip.copy(p.get("text", ""))
+    return {"ok": True}
+
+
+def get_clipboard(_):
+    import pyperclip
+    return {"text": pyperclip.paste() or ""}
+
+
 def list_plugins(_):
     return {"plugins": [{"name": n, "actions": list(m.ACTIONS)} for n, m in plugins.REGISTRY.items()]}
 
 
 HANDLERS = {f.__name__: f for f in [sys_info, list_dir, copy, move, delete, mkdir, list_processes, check_program, open_app,
                                     close_app, screenshot, mouse_click, type_text, hotkey, scroll, run_command, file_hash,
-                                    read_chunk, write_chunk, finalize_file, record_start, record_stop, plugin, list_plugins]}
+                                    read_chunk, write_chunk, finalize_file, record_start, record_stop, plugin, list_plugins,
+                                    set_clipboard, get_clipboard]}
 
 
 def run(action, params):

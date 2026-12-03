@@ -5,7 +5,7 @@ import { errMsg, useApi } from "@/lib/api";
 import { useLive } from "@/lib/live";
 
 const LABEL: Record<string, string> = {
-  delete: "Borrar", run_command: "Ejecutar comando", install: "Instalar", send_external: "Enviar fuera",
+  delete: "Borrar", run_command: "Ejecutar comando", install: "Instalar", send_external: "Enviar fuera", use_credential: "Usar credencial",
 };
 
 export default function ConfirmationsDock() {
