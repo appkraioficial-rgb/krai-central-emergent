@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 5: projects/threads/per-thread chat/attachments/voice settings/Alexa thread. Backend: new suite test_krai_threads.py 5/5 passed (incl. 2 real LLM calls: txt attachment 'la clave es 42' -> '42', follow-up in same thread -> '42' via per-thread history), Alexa orden goes to 'Alexa' thread, auth tests updated, 16/16 passed. Frontend: Projects sheet (create, groups with counts, Sin proyecto, Archivados, open thread, archive, delete project via confirm), project select move, archive toggle, delete thread, attach chip + send with live response then assistant reply (77 from attached file), wake phrase save (PUT 200, lowercased; 'ab' -> toast 'La frase es demasiado corta'), Escuchar respuesta persists after reload, voice overlay opens/closes. Found 3 frontend bugs: 'Nuevo hilo' does not work, voice mode loop restarts on every Agent re-render (reply never shown/spoken), and after deleting a thread the next message goes to the deleted thread id (404).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/projects/{pid}", "issue": "name '' or '   ' is accepted and saved as an empty project name (POST checks it, PATCH does not)."},
+      {"endpoint": "POST /api/threads", "issue": "Uses ProjectPatch as the body and ignores project_id, so you cannot create a thread directly inside a project (you have to create it and then move it)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Agent.tsx 'Nuevo hilo'", "issue": "Clicking Nuevo hilo does setThreadId(null), and then the useEffect at line 72 ([threads, threadId], 'if !threadId select first non-archived thread') at once selects the newest thread again. The title stays e.g. 'ALEXA', the old messages stay on screen, and the next message is added to that old thread. So users cannot start a new thread from the UI. Fix: auto-select only once on first load (useRef flag) or add a separate 'draft' state so that null means a new thread.", "selector": "[data-testid='thread-new-btn']", "priority": "HIGH"},
+      {"component": "Agent.tsx thread delete", "issue": "After thread-delete-btn, setThreadId(null) runs the same auto-select effect against the OLD threads list (reloadAll has not finished yet), so it selects the thread that was just deleted. The header shows 'NUEVO HILO' with no controls, and the next send POSTs that deleted thread_id -> 404 toast 'Hilo no encontrado'. Reproduced. It is fixed by the same change as the Nuevo hilo bug (or remove the thread from the local list before resetting).", "selector": "[data-testid='thread-delete-btn']", "priority": "HIGH"},
+      {"component": "VoiceMode.tsx loop restart", "issue": "The effect deps are [open, loop], and loop deps are [api, ask, onClose]. Agent passes an inline onClose (a new function every render), and ask changes with threadId. Every Agent re-render (setMsgs/setLive on each streaming delta) runs the effect cleanup (abort=true) and then restarts it (abort=false on the SAME shared ref). This clears heard/reply, calls getUserMedia again and starts concurrent loops. Reproduced with a fake mic stream and a mocked /api/transcribe: 1 question -> getUserMedia called 6 times, /api/transcribe 6 times, the state never left 'Te escucho…', voice-mode-reply never appeared and the answer was never spoken (the assistant message was saved in the thread). The continuous voice conversation does not work in real use. Fix: keep ask/onClose in refs, use only [open] as the effect deps, and give each session its own abort token object.", "selector": "[data-testid='voice-mode-overlay']", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Escuchar respuesta vs backend speak_replies", "issue": "The speak-replies-toggle uses localStorage only. WakeSettings.apply always sends speak_replies: true, so the server value is never used or synced.", "affected_selectors": ["[data-testid='speak-replies-toggle']", "[data-testid='wake-phrase-save-btn']"]}
+    ],
+    "design_issues": [
+      {"screen": "Voice overlay", "issues": ["When the mic fails, voice-mode-state is empty and only 'No se pudo usar el micrófono.' is shown. That is acceptable, but no retry button is offered."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_krai_threads.py", "/app/test_reports/pytest/iter5_threads.xml"],
+  "action_items": [
+    "Fix the auto-select effect in Agent.tsx (line 72) so that 'Nuevo hilo' really starts a new thread, and so that after deleting a thread it does not re-select the deleted id",
+    "Fix VoiceMode so it does not restart on every parent render: keep ask/onClose in refs, use [open] as the effect deps, and use a per-session abort object",
+    "Optional: validate an empty name in PATCH /api/projects; allow project_id in POST /api/threads; sync speak_replies with the backend"
+  ],
+  "critical_code_review_comments": [
+    "Agent.tsx:72 useEffect auto-select is the root cause of 2 bugs (new thread and delete)",
+    "VoiceMode.tsx:58-92 the shared abort ref plus unstable callback deps cause concurrent recording loops and leaked MediaStreams",
+    "routes_threads.py: no index on chat_messages.thread_id/threads.user_id (performance only)"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_krai_threads.py (new)",
+    "/app/backend/tests/test_krai_backend.py (chat/messages now uses thread_id; auth list adds threads/projects)",
+    "/app/backend/tests/test_krai_engines.py (chat/messages uses thread_id)",
+    "/app/backend/tests/test_krai_iter4.py (Alexa test asserts the order is saved in the 'Alexa' thread)"
+  ],
+  "success_rate": {"backend": "100% (5/5 new + 16 related regression)", "frontend": "~75% (3 HIGH bugs in thread selection and voice loop)"},
+  "seed_data_creation": "Created TEST_ threads/projects/cloud files, then deleted them by id. Pre-existing data was left as is: Alexa thread, 'Fotos boda' project with its thread, Conversación anterior, /Chat/nota.txt. Voice settings were restored to 'hola krai'/true, the stop flag is not set and the engine is unchanged.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run test_krai_threads.py with -n 0. To test the voice loop in headless, add an init script that overrides navigator.mediaDevices.getUserMedia to return an AudioContext MediaStreamDestination stream (oscillator with gain 1 for 1s then 0), and use page.route('**/api/transcribe') to return {text:...} once and then ''. Expected after the fix: getUserMedia is called once and the state goes listening -> thinking -> speaking with voice-mode-reply shown. Use an async dialog handler (accept) for window.confirm. Create a TEST thread via POST /api/threads before UI tests because Nuevo hilo is broken.",
+  "rca of the issue": "Nuevo hilo/delete: Agent.tsx line 72, `useEffect(() => { if (threads && !threadId && threads.length) setThreadId(first non-archived) }, [threads, threadId])` runs every time threadId becomes null, so the 'new thread' (null) state cannot stay. On delete it runs before the threads list reloads and picks the deleted id. Voice: VoiceMode's loop useCallback depends on the inline onClose/ask props, and each new identity re-runs the [open, loop] effect. The cleanup and restart share the same abort ref, so old loops keep running, heard/reply are cleared, and the answer is never shown or spoken."
+}

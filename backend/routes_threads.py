@@ -53,6 +53,10 @@ async def create_project(body: ProjectIn, user_id: str = Depends(uid)):
 @router.patch("/projects/{pid}")
 async def patch_project(pid: str, body: ProjectPatch, user_id: str = Depends(uid)):
     upd = {k: v for k, v in body.model_dump().items() if v is not None}
+    if "name" in upd:
+        upd["name"] = upd["name"].strip()[:80]
+        if not upd["name"]:
+            raise HTTPException(400, "Pon un nombre")
     res = await db.projects.update_one({"id": pid, "user_id": user_id}, {"$set": upd})
     if not res.matched_count:
         raise HTTPException(404, "Proyecto no encontrado")
@@ -85,9 +89,16 @@ async def threads(user_id: str = Depends(uid)):
     return await db.threads.find({"user_id": user_id}, {"_id": 0}).sort("updated_at", -1).to_list(500)
 
 
+class ThreadIn(BaseModel):
+    name: str | None = None
+    project_id: str | None = None
+
+
 @router.post("/threads")
-async def new_thread(body: ProjectPatch, user_id: str = Depends(uid)):
-    doc = {"id": new_id(), "user_id": user_id, "title": (body.name or "Nuevo hilo")[:80], "project_id": None,
+async def new_thread(body: ThreadIn, user_id: str = Depends(uid)):
+    if body.project_id and not await db.projects.find_one({"id": body.project_id, "user_id": user_id}):
+        raise HTTPException(400, "Proyecto no encontrado")
+    doc = {"id": new_id(), "user_id": user_id, "title": (body.name or "Nuevo hilo")[:80], "project_id": body.project_id,
            "archived": False, "created_at": iso(), "updated_at": iso()}
     await db.threads.insert_one(dict(doc))
     return doc
@@ -129,7 +140,7 @@ async def chat(body: ChatIn, user_id: str = Depends(uid)):
         await own_thread(user_id, body.thread_id)
         thread_id = body.thread_id
     else:
-        thread_id = (await new_thread(ProjectPatch(name=text[:60]), user_id))["id"]
+        thread_id = (await new_thread(ThreadIn(name=text[:60]), user_id))["id"]
     files = await db.cloud.find({"user_id": user_id, "id": {"$in": body.attachments}, "is_deleted": False},
                                 {"_id": 0, "id": 1, "name": 1, "size": 1, "content_type": 1}).to_list(10)
     task_id = new_id()

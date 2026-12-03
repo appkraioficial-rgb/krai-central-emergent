@@ -69,7 +69,10 @@ export default function Agent() {
     if (!id) return setMsgs([]);
     setMsgs((await api.get(`/chat/messages?thread_id=${id}`)).data);
   }, [api]);
-  useEffect(() => { if (threads && !threadId && threads.length) setThreadId(threads.filter((t) => !t.archived)[0]?.id || null); }, [threads, threadId]);
+  const autoPicked = useRef(false);
+  useEffect(() => {
+    if (threads && !autoPicked.current) { autoPicked.current = true; setThreadId(threads.filter((t) => !t.archived)[0]?.id || null); }
+  }, [threads]);
   useEffect(() => { loadMsgs(threadId); }, [threadId, loadMsgs]);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, live]);
   useEffect(() => {
@@ -116,6 +119,7 @@ export default function Agent() {
     return await new Promise<string>((res) => { waiters.current[id] = res; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threadId]);
+  const closeVoice = useCallback(() => setVoice(false), []);
   const upload = async (list: FileList | null) => {
     if (!list?.length) return;
     setUploading(true);
@@ -200,7 +204,7 @@ export default function Agent() {
         <div className="lg:col-span-4"><WakeSettings /><Memory /></div>
       </div>
       <ProjectsSheet open={sheet} onOpenChange={setSheet} projects={projects || []} threads={threads || []} current={threadId} onOpen={setThreadId} reload={reloadAll} />
-      <VoiceMode open={voice} onClose={() => setVoice(false)} ask={ask} />
+      <VoiceMode open={voice} onClose={closeVoice} ask={ask} />
     </div>
   );
 }

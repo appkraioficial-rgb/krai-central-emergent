@@ -42,7 +42,7 @@ def ws_hello(device_id, key):
 @pytest.mark.parametrize("method,path", [("get", "/api/devices"), ("get", "/api/skills"), ("get", "/api/state"),
                                          ("post", "/api/stop"), ("get", "/api/dashboard"), ("get", "/api/schedules"),
                                          ("get", "/api/activity"), ("get", "/api/confirmations"), ("post", "/api/devices/pairing-code"),
-                                         ("get", "/api/chat/messages"), ("get", "/api/transfers")])
+                                         ("get", "/api/chat/messages?thread_id=x"), ("get", "/api/threads"), ("get", "/api/projects"), ("get", "/api/transfers")])
 def test_requires_auth(method, path):
     r = getattr(requests, method)(f"{BASE_URL}{path}")
     assert r.status_code == 401, (path, r.status_code, r.text[:200])
@@ -309,9 +309,10 @@ def test_chat_list_files(api):
     r = api.post(f"{BASE_URL}/api/chat", json={"text": "Lista los archivos de /root/kt/files en PC Prueba"})
     assert r.status_code == 200
     tid = r.json()["task_id"]
+    th = r.json()["thread_id"]
     msg = None
     for _ in range(90):
-        msgs = [m for m in api.get(f"{BASE_URL}/api/chat/messages").json() if m["task_id"] == tid and m["role"] == "assistant"]
+        msgs = [m for m in api.get(f"{BASE_URL}/api/chat/messages", params={"thread_id": th}).json() if m["task_id"] == tid and m["role"] == "assistant"]
         if msgs:
             msg = msgs[0]
             break

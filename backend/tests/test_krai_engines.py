@@ -116,10 +116,11 @@ def test_local_detect_test_activate_chat(api, api2, pc):
         r = api.post(f"{BASE_URL}/api/chat", json={"text": "TEST_ hola motor local"})
         assert r.status_code == 200
         tid = r.json()["task_id"]
+        th = r.json()["thread_id"]
         reply = None
         for _ in range(30):
             time.sleep(1)
-            msgs = api.get(f"{BASE_URL}/api/chat/messages").json()
+            msgs = api.get(f"{BASE_URL}/api/chat/messages", params={"thread_id": th}).json()
             reply = next((x for x in msgs if x.get("task_id") == tid and x["role"] == "assistant"), None)
             if reply:
                 break

@@ -112,7 +112,10 @@ class TestAlexa:
         print("ALEXA SPEECH:", txt)
         assert len(txt) > 3
         time.sleep(15)
-        msgs = api.get(f"{BASE_URL}/api/chat/messages").json() if api.get(f"{BASE_URL}/api/chat/messages").status_code == 200 else []
+        th = next((t for t in api.get(f"{BASE_URL}/api/threads").json() if t["title"] == "Alexa" and not t["archived"]), None)
+        assert th, "no Alexa thread"
+        msgs = api.get(f"{BASE_URL}/api/chat/messages", params={"thread_id": th["id"]}).json()
+        assert any("(Alexa) dime cuántos PCs tengo" in m["content"] for m in msgs)
         print("chat msgs tail:", json.dumps(msgs[-2:] if isinstance(msgs, list) else msgs)[:500])
 
 

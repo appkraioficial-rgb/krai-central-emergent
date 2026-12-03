@@ -53,9 +53,12 @@ export default function VoiceMode({ open, onClose, ask }: { open: boolean; onClo
   const [state, setState] = useState<"listening" | "thinking" | "speaking" | "idle">("idle");
   const [heard, setHeard] = useState("");
   const [reply, setReply] = useState("");
-  const abort = useRef(false);
+  const askRef = useRef(ask);
+  askRef.current = ask;
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
-  const loop = useCallback(async () => {
+  const loop = useCallback(async (abort: { current: boolean }) => {
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { setReply("No se pudo usar el micrófono."); return; }
     while (!abort.current) {
@@ -71,7 +74,7 @@ export default function VoiceMode({ open, onClose, ask }: { open: boolean; onClo
       if (!text) continue;
       setHeard(text);
       if (/^(adiós|adios|termina|terminar|salir|cerrar)\b/i.test(text)) break;
-      const answer = await ask(text);
+      const answer = await askRef.current(text);
       if (abort.current) break;
       setReply(answer);
       setState("speaking");
@@ -79,23 +82,23 @@ export default function VoiceMode({ open, onClose, ask }: { open: boolean; onClo
     }
     stream.getTracks().forEach((t) => t.stop());
     setState("idle");
-    if (!abort.current) onClose();
-  }, [api, ask, onClose]);
+    if (!abort.current) closeRef.current();
+  }, [api]);
 
   useEffect(() => {
     if (!open) return;
-    abort.current = false;
+    const session = { current: false };
     (window as any).__kraiVoiceActive = true;
     setHeard(""); setReply("");
-    loop();
-    return () => { abort.current = true; window.speechSynthesis?.cancel(); (window as any).__kraiVoiceActive = false; };
+    loop(session);
+    return () => { session.current = true; window.speechSynthesis?.cancel(); (window as any).__kraiVoiceActive = false; };
   }, [open, loop]);
 
   if (!open) return null;
   const label = { listening: "Te escucho…", thinking: "Pensando…", speaking: "Respondiendo…", idle: "" }[state];
   return (
     <div className="fixed inset-0 z-[60] bg-[#07080A]/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center" data-testid="voice-mode-overlay">
-      <button onClick={() => { abort.current = true; onClose(); }} className="absolute top-5 right-5 h-11 w-11 rounded-full border border-[#222B3D] grid place-items-center" aria-label="Terminar conversación" data-testid="voice-mode-close-btn"><X className="h-5 w-5" /></button>
+      <button onClick={() => onClose()} className="absolute top-5 right-5 h-11 w-11 rounded-full border border-[#222B3D] grid place-items-center" aria-label="Terminar conversación" data-testid="voice-mode-close-btn"><X className="h-5 w-5" /></button>
       <div className={`h-40 w-40 rounded-full grid place-items-center transition-colors duration-300 ${state === "listening" ? "bg-[#C6F432] shadow-[0_0_60px_rgba(198,244,50,0.5)] animate-pulse" : state === "speaking" ? "bg-[#00E5FF] shadow-[0_0_60px_rgba(0,229,255,0.4)]" : "bg-[#141822]"}`}>
         <AudioLines className={`h-14 w-14 ${state === "thinking" || state === "idle" ? "text-slate-400" : "text-[#090A0C]"}`} />
       </div>
