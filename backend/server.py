@@ -20,6 +20,8 @@ from routes_schedules import router as schedules_router, scheduler_loop  # noqa:
 from routes_skills import router as skills_router  # noqa: E402
 from routes_extra import router as extra_router  # noqa: E402
 from routes_engines import router as engines_router  # noqa: E402
+from routes_nearby import router as nearby_router  # noqa: E402
+from routes_remote import on_frame, router as remote_router  # noqa: E402
 from runner import cleanup_after_restart, on_agent_event  # noqa: E402
 
 INDEXES: dict[str, list[IndexModel]] = {
@@ -44,6 +46,8 @@ INDEXES: dict[str, list[IndexModel]] = {
     "clipboard": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)])],
     "credentials": [IndexModel([("user_id", ASCENDING), ("id", ASCENDING)])],
     "ai_settings": [IndexModel([("user_id", ASCENDING)], unique=True)],
+    "network_scans": [IndexModel([("user_id", ASCENDING), ("device_id", ASCENDING)], unique=True)],
+    "alexa": [IndexModel([("user_id", ASCENDING)], unique=True), IndexModel([("token_hash", ASCENDING)])],
     "cron_runs": [IndexModel([("run_id", ASCENDING)], unique=True)],
 }
 
@@ -58,7 +62,7 @@ async def ensure_indexes() -> None:
 
 
 app = FastAPI(title="KRAI Central")
-for r in (clerk_router, devices_router, control_router, skills_router, schedules_router, extra_router, engines_router):
+for r in (clerk_router, devices_router, control_router, skills_router, schedules_router, extra_router, engines_router, nearby_router, remote_router):
     app.include_router(r)
 
 app.add_middleware(
@@ -78,6 +82,7 @@ async def root():
 @app.on_event("startup")
 async def startup():
     hub.event_handler = on_agent_event
+    hub.frame_handler = on_frame
     await cleanup_after_restart()
     app.state.index_task = asyncio.create_task(ensure_indexes())
     app.state.scheduler = asyncio.create_task(scheduler_loop())

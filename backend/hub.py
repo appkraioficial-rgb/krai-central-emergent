@@ -25,6 +25,7 @@ class AgentHub:
         self.conns: dict[str, dict] = {}
         self.pending: dict[str, asyncio.Future] = {}
         self.event_handler = None
+        self.frame_handler = None
 
     def online(self, device_id) -> bool:
         return device_id in self.conns

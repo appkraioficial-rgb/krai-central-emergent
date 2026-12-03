@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { ArrowUp, Camera, Copy, File, Folder, FolderInput, Loader2, Play, RefreshCw, Send, Trash2, X } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowUp, Camera, MousePointer2, Copy, File, Folder, FolderInput, Loader2, Play, RefreshCw, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/Layout";
 import { OnlineDot, Shot, StatusBadge } from "@/components/common";
@@ -219,7 +219,10 @@ export default function DeviceControl() {
   if (!dev) return <p>PC no encontrado.</p>;
   return (
     <div>
-      <PageHeader eyebrow="Control remoto" title={dev.name}><OnlineDot online={dev.online} /></PageHeader>
+      <PageHeader eyebrow="Control del PC" title={dev.name}>
+        <OnlineDot online={dev.online} />
+        {dev.online && <Link to={`/remoto/${dev.id}`} className="h-10 px-4 rounded-lg bg-[#00E5FF] text-[#090A0C] font-semibold text-sm flex items-center gap-2" data-testid="device-remote-live-btn"><MousePointer2 className="h-4 w-4" />Control remoto en vivo</Link>}
+      </PageHeader>
       {!dev.online && <div className="panel p-4 mb-4 border-[#FFB800]/40 text-sm text-[#FFB800]" data-testid="device-offline-banner">Este PC está apagado o sin el agente abierto. Las acciones fallarán hasta que se conecte.</div>}
       <Tabs defaultValue="files">
         <TabsList className="bg-[#0E1117] border border-[#222B3D] mb-4">

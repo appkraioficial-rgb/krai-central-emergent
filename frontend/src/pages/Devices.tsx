@@ -4,6 +4,7 @@ import { Download, KeyRound, Pencil, Trash2, ShieldOff, Terminal } from "lucide-
 import { toast } from "sonner";
 import { PageHeader } from "@/components/Layout";
 import { Empty, OnlineDot } from "@/components/common";
+import NearbyDevices from "@/components/NearbyDevices";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -93,6 +94,7 @@ function DeviceCard({ d, reload }: { d: any; reload: () => void }) {
       </dl>
       <div className="flex flex-wrap gap-2 mt-5">
         {!d.revoked && <Link to={`/pc/${d.id}`} className="h-9 px-3 rounded-lg bg-[#C6F432] text-[#090A0C] text-sm font-semibold grid place-items-center" data-testid={`device-control-link-${d.id}`}>Controlar</Link>}
+        {!d.revoked && d.online && <Link to={`/remoto/${d.id}`} className="h-9 px-3 rounded-lg border border-[#00E5FF]/50 text-[#00E5FF] text-sm grid place-items-center" data-testid={`device-remote-link-${d.id}`}>Remoto en vivo</Link>}
         {!d.revoked && (
           <AlertDialog>
             <AlertDialogTrigger asChild><Button variant="outline" size="sm" className="border-[#FF3366]/40 text-[#FF3366]" data-testid="revoke-pairing-key-btn"><ShieldOff className="h-4 w-4 mr-1" />Anular clave</Button></AlertDialogTrigger>
@@ -117,6 +119,7 @@ export default function Devices() {
     <div>
       <PageHeader eyebrow="Vinculación segura" title="Dispositivos" />
       <div className="grid lg:grid-cols-2 gap-4 mb-8"><PairingCard onPaired={reload} /><AgentSetup /></div>
+      <NearbyDevices devices={data || []} />
       <p className="eyebrow mb-3">Tus PCs ({data?.length ?? 0})</p>
       {data && data.length === 0 && <Empty title="Ningún PC vinculado">Genera un código y escríbelo en KRAI Agent Next. Los móviles no se vinculan: funcionan como mando desde esta web.</Empty>}
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4" data-testid="device-grid">

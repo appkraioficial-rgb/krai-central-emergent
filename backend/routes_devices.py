@@ -143,6 +143,8 @@ async def agent_ws(ws: WebSocket):
             elif t == "heartbeat":
                 await db.devices.update_one({"id": device_id}, {"$set": {"last_seen": iso(), "stats": msg.get("stats", {})}})
                 await users.send(user_id, {"type": "stats", "device_id": device_id, "stats": msg.get("stats", {})})
+            elif t == "frame" and hub.frame_handler:
+                await hub.frame_handler(device_id, msg)
             elif t == "event" and hub.event_handler:
                 await hub.event_handler(user_id, device_id, msg)
     except (WebSocketDisconnect, RuntimeError, json.JSONDecodeError):

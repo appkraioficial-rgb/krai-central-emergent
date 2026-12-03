@@ -18,7 +18,9 @@ from pathlib import Path
 import websockets
 
 import actions
+from discovery import Responder
 from recorder import watcher
+from remote import Remote
 
 VERSION = "1.0.0"
 APP_ID = "KRAIAgentNext"  # nombre propio: no choca con agentes anteriores
@@ -75,6 +77,7 @@ class Agent:
         self.tasks: set[asyncio.Task] = set()
         self.done = json.loads(DONE_FILE.read_text("utf-8")) if DONE_FILE.exists() else {}
         self.input_lock = asyncio.Lock()
+        self.remote = Remote(self)
 
     def remember(self, cid, reply):
         self.done[cid] = reply
@@ -143,7 +146,16 @@ class Agent:
                         task = asyncio.create_task(self.handle(msg))
                         self.tasks.add(task)
                         task.add_done_callback(self.tasks.discard)
+                    elif t == "remote_start":
+                        self.remote.start(msg)
+                    elif t == "remote_stop":
+                        self.remote.stop()
+                    elif t == "remote_config":
+                        self.remote.configure(msg)
+                    elif t == "remote_input":
+                        asyncio.create_task(self.remote.handle_input(msg.get("event") or {}))
                     elif t == "stop":
+                        self.remote.stop()
                         self.stopped = True
                         for task in list(self.tasks):
                             task.cancel()
@@ -153,6 +165,7 @@ class Agent:
                         watcher.paused = False
             finally:
                 hb.cancel()
+                self.remote.stop()
                 self.ws = None
 
     async def run(self):
@@ -183,11 +196,35 @@ def main():
     if a.reset and CONF_FILE.exists():
         CONF_FILE.unlink()
     conf = load_conf()
+    if not conf and a.server and a.code:
+        conf = pair(a.server, a.code, a.name)
     if not conf:
-        server = a.server or input("Dirección de KRAI Central (https://…): ").strip()
-        code = a.code or input("Código de vinculación (6 dígitos): ").strip()
-        conf = pair(server, code, a.name)
+        conf = wait_for_pairing(a.name)
+    Responder(conf.get("name", ""), paired=True).start()
     asyncio.run(Agent(conf).run())
+
+
+def wait_for_pairing(name):
+    """Sin vincular: escribe un código o acepta una invitación enviada desde KRAI Central (dispositivos cercanos)."""
+    resp = Responder(name or socket.gethostname(), paired=False)
+    resp.on_invite = lambda inv: print(f"\n>>> Solicitud para vincular este PC a KRAI Central {inv.get('from') or ''}\n"
+                                       f"    Servidor: {inv.get('server')}\n    Escribe 's' y Enter para aceptar o 'n' para rechazar: ", end="", flush=True)
+    resp.start()
+    print("Este PC no está vinculado. Escribe un código de 6 dígitos o vincúlalo desde KRAI Central → Dispositivos cercanos.")
+    while True:
+        line = input("> ").strip().lower()
+        try:
+            if resp.invite and line in ("s", "si", "sí"):
+                inv, resp.invite = resp.invite, None
+                return pair(inv["server"], inv["code"], name)
+            if resp.invite and line == "n":
+                resp.invite = None
+                print("Invitación rechazada.")
+            elif line.isdigit() and len(line) == 6:
+                server = input("Dirección de KRAI Central (https://…): ").strip()
+                return pair(server, line, name)
+        except Exception as e:
+            print(f"No se pudo vincular: {e}")
 
 
 if __name__ == "__main__":

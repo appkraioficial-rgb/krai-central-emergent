@@ -14,6 +14,7 @@ from datetime import datetime
 import psutil
 
 import plugins
+from discovery import invite_pairing, scan_network
 from recorder import recorder
 
 KNOWN_PROGRAMS = {
@@ -42,8 +43,7 @@ def sys_info(_):
     info = {"hostname": socket.gethostname(), "os": f"{platform.system()} {platform.release()}", "user": os.environ.get("USERNAME") or os.environ.get("USER"),
             "cpu_count": psutil.cpu_count(), "ram_gb": round(psutil.virtual_memory().total / 1e9, 1)}
     try:
-        import pyautogui
-        info["screen"] = list(pyautogui.size())
+        info["screen"] = list(_gui().size())
     except Exception:
         info["screen"] = None
     return info
@@ -190,6 +190,12 @@ def screenshot(p):
 
 
 def _gui():
+    try:
+        import mouseinfo  # noqa: F401
+    except BaseException:  # sin tkinter, mouseinfo cierra el proceso: lo sustituimos
+        import sys
+        import types
+        sys.modules["mouseinfo"] = types.ModuleType("mouseinfo")
     import pyautogui
     pyautogui.FAILSAFE = True
     return pyautogui
@@ -358,7 +364,8 @@ def list_plugins(_):
 HANDLERS = {f.__name__: f for f in [sys_info, list_dir, copy, move, delete, mkdir, list_processes, check_program, open_app,
                                     close_app, screenshot, mouse_click, type_text, hotkey, scroll, run_command, file_hash,
                                     read_chunk, write_chunk, finalize_file, record_start, record_stop, plugin, list_plugins,
-                                    set_clipboard, get_clipboard, detect_models, local_chat]}
+                                    set_clipboard, get_clipboard, detect_models, local_chat,
+                                    scan_network, invite_pairing]}
 
 
 def run(action, params):

@@ -167,6 +167,8 @@ async def emergency_stop(user_id: str = Depends(uid)):
     from runner import cancel_user_runs
     await cancel_user_runs(user_id)
     await cancel_all_confirmations(user_id)
+    from routes_remote import stop_user_sessions
+    await stop_user_sessions(user_id)
     await log_activity(user_id, "security", "PARADA DE EMERGENCIA", "Todo detenido", status="failed")
     await users.send(user_id, {"type": "state", "stopped": True})
     return {"stopped": True}

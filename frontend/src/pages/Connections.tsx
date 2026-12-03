@@ -26,6 +26,9 @@ export default function Connections() {
             <l.icon className="h-5 w-5 text-[#C6F432]" /><span className="flex-1 font-semibold">{l.name}</span><ExternalLink className="h-4 w-4 text-slate-500" />
           </a>
         ))}
+        <Link to="/alexa" className="panel panel-hover p-5 flex items-center gap-3 border-[#00E5FF]/40" data-testid="connection-alexa-link">
+          <MessageCircle className="h-5 w-5 text-[#00E5FF]" /><span className="flex-1 font-semibold">Alexa (agente por voz)</span>
+        </Link>
         <Link to="/credenciales" className="panel panel-hover p-5 flex items-center gap-3" data-testid="connection-credentials-link">
           <KeyRound className="h-5 w-5 text-[#00E5FF]" /><span className="flex-1 font-semibold">Credenciales</span>
         </Link>

@@ -23,6 +23,8 @@ import Credentials from "@/pages/Credentials";
 import Connections from "@/pages/Connections";
 import Transfers from "@/pages/Transfers";
 import Engines from "@/pages/Engines";
+import Alexa from "@/pages/Alexa";
+import RemoteControl from "@/pages/RemoteControl";
 
 function Private() {
   return (
@@ -56,6 +58,8 @@ export default function App() {
             <Route path="/tareas" element={<Schedules />} />
             <Route path="/ejecuciones/:id" element={<RunDetail />} />
             <Route path="/actividad" element={<Activity />} />
+            <Route path="/remoto/:id" element={<RemoteControl />} />
+            <Route path="/alexa" element={<Alexa />} />
             <Route path="/motores" element={<Engines />} />
             <Route path="/archivos" element={<FilesHub />} />
             <Route path="/nube" element={<CloudPage />} />
