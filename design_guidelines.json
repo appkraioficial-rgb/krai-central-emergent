@@ -1,0 +1,241 @@
+{
+  "project_name": "KRAI Central",
+  "app_type": "saas_app_dashboard",
+  "audience": "Power users, engineers, multi-PC creators and automation pros controlling remote Windows machines via AI companion",
+  "language": "es",
+  "design_personality": {
+    "archetype": "THE PERFORMANCE PRO & TACTICAL CYBER-COMMAND",
+    "fusion": "High-end Swiss typography (Syne/Cabinet/Chivo) + Tactical Terminal telemetry (Phosphor Lime #C6F432 / Cyan Signal #06B6D4) + Precision Aerospace Mission Control cockpit",
+    "vibe": "Ultra-responsive, authoritative, dark matte obsidian with laser-crisp lime telemetry. Zero slop. Tactile and visceral remote control feel on both desktop and mobile.",
+    "theme_mode": "dark"
+  },
+  "typography": {
+    "font_family_headings": "Chivo, 'Cabinet Grotesk', -apple-system, BlinkMacSystemFont, sans-serif",
+    "font_family_body": "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    "font_family_mono": "'JetBrains Mono', 'Fira Code', monospace",
+    "google_fonts_import": "https://fonts.googleapis.com/css2?family=Chivo:ital,wght@0,300;0,400;0,600;0,800;0,900;1,400&family=IBM+Plex+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap",
+    "hierarchy": {
+      "h1": "text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white uppercase",
+      "h2": "text-2xl sm:text-3xl font-extrabold tracking-tight text-white",
+      "h3": "text-lg sm:text-xl font-bold tracking-tight text-zinc-100",
+      "h4": "text-sm sm:text-base font-semibold tracking-wide text-zinc-200 uppercase",
+      "body": "text-sm sm:text-base font-normal text-zinc-300 leading-relaxed",
+      "small_mono": "font-mono text-xs text-zinc-400 tracking-wider uppercase",
+      "telemetry_badge": "font-mono text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded tracking-widest uppercase border"
+    }
+  },
+  "colors": {
+    "palette": {
+      "background": "#090A0C",
+      "surface_base": "#0E1117",
+      "surface_elevated": "#141822",
+      "surface_highlight": "#1B2232",
+      "border_subtle": "#222B3D",
+      "border_active": "#323F58",
+      "primary_lime": "#C6F432",
+      "primary_lime_hover": "#B3DE27",
+      "primary_lime_glow": "rgba(198, 244, 50, 0.22)",
+      "signal_cyan": "#00E5FF",
+      "signal_cyan_glow": "rgba(0, 229, 255, 0.25)",
+      "signal_amber": "#FFB800",
+      "signal_rose_emergency": "#FF3366",
+      "signal_emerald_online": "#10B981",
+      "text_primary": "#FFFFFF",
+      "text_secondary": "#94A3B8",
+      "text_muted": "#64748B",
+      "text_disabled": "#334155"
+    },
+    "forbidden_colors": [
+      "#7351B7",
+      "#1B93A4",
+      "generic SaaS gradient blues (#2563EB to #9333EA)"
+    ],
+    "contrast_standards": {
+      "text_on_lime": "#090A0C",
+      "text_on_dark": "#FFFFFF or #94A3B8 (WCAG AAA certified)",
+      "interactive_focus": "ring-2 ring-[#C6F432] ring-offset-2 ring-offset-[#090A0C]"
+    }
+  },
+  "layout_and_grids": {
+    "viewport_modes": {
+      "desktop": "Sidebar fixed navigation + Top command bar (with Global Emergency STOP, Live Agent State, PC Selector, In-app notices bell) + Multi-panel dynamic cockpit",
+      "mobile": "Mobile Remote Control mode: Bottom quick-dock controller (Instant Stop, Voice/Text command prompt, PC switcher, Screenshot stream, File beam)"
+    },
+    "grid_structure": {
+      "dashboard_bento": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6",
+      "agent_chat_layout": "grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 h-[calc(100vh-8rem)]",
+      "device_control_layout": "grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6",
+      "container_padding": "p-4 sm:p-6 lg:p-8"
+    },
+    "spacing_scale": {
+      "card_padding": "p-5 sm:p-6",
+      "compact_widget": "p-4",
+      "header_height": "h-16",
+      "mobile_dock_height": "h-18"
+    }
+  },
+  "surfaces_and_effects": {
+    "card_style": "bg-[#0E1117] border border-[#222B3D] rounded-xl relative overflow-hidden backdrop-blur-md shadow-[0_4px_24px_rgba(0,0,0,0.45)] hover:border-[#323F58] transition-colors duration-200",
+    "card_tactical_glow": "border border-[#C6F432]/40 shadow-[0_0_20px_rgba(198,244,50,0.12)] bg-[#0E1117]/95",
+    "emergency_stop_button": "bg-[#FF3366] hover:bg-[#E02454] text-white font-mono font-bold tracking-wider px-4 py-2 rounded-lg flex items-center gap-2 shadow-[0_0_15px_rgba(255,51,102,0.4)] border border-[#FF6688] active:scale-95 transition-all duration-150",
+    "terminal_screen": "bg-[#07080A] border border-[#1B2232] rounded-lg p-4 font-mono text-xs text-zinc-300 leading-relaxed shadow-inner overflow-x-auto",
+    "screen_scanline_subtle": "bg-[radial-gradient(#1B2232_1px,transparent_1px)] [background-size:16px_16px]"
+  },
+  "key_sections_and_views": [
+    {
+      "view_id": "dashboard",
+      "title": "Centro de Mando",
+      "components": [
+        "Status overview: PCs en línea (con latencia ms, OS Windows 11/10, CPU/RAM)",
+        "Agente Único KRAI estado: Idle / Ejecutando tarea / Escuchando",
+        "Próximas ejecuciones programadas con conteo regresivo",
+        "Avisos y alertas recientes dentro de la app (In-app only)",
+        "Acceso rápido: Botón 'Enseñar Nueva Habilidad', 'Vincular Nuevo PC', 'Abrir Mando Móvil'"
+      ]
+    },
+    {
+      "view_id": "devices",
+      "title": "Dispositivos & Enlace Windows",
+      "components": [
+        "Lista de PCs vinculados con tarjetas tácticas: 'RIG-DESKTOP-01', 'LAPTOP-PRO-KRAI', etc.",
+        "Generador de código de un solo uso (OTP de 6 dígitos con expiración 5 min) + Clave revocable",
+        "Modal de descarga del Agente Windows (krai-agent.exe / script PowerShell rápido de instalación)",
+        "Acciones por PC: Revocar acceso, Parada forzada, Ver telemetría, Test de conexión"
+      ]
+    },
+    {
+      "view_id": "remote_control",
+      "title": "Control Remoto de PC",
+      "components": [
+        "Selector de PC activo con indicación de estatus en tiempo real",
+        "Pestañas de control: [Explorador de Archivos | Procesos & Apps | Captura de Pantalla en Vivo]",
+        "Explorador de Archivos: Árbol de carpetas, Ver, Mover, Copiar, Pasar archivos entre PC A y PC B",
+        "Gestor de Apps: Lista de procesos activos (PID, CPU, Memoria), botón Cerrar Proceso, Iniciar App por comando",
+        "Captura de Pantalla: Visor interactivo con streaming simulado, botón de refresco y zoom"
+      ]
+    },
+    {
+      "view_id": "agent_chat",
+      "title": "Chat con Agente & Plan en Vivo",
+      "components": [
+        "Consola de conversación bimodal (texto y comandos rápidos)",
+        "Generador dinámico de Planes por Pasos: [Paso 1: Detectar archivos -> Paso 2: Abrir Excel -> Paso 3: Exportar]",
+        "Barra de progreso paso a paso en vivo con estado (Pendiente, En Ejecución, Completado)",
+        "Tarjetas de Seguridad & Confirmación: [Aprobar Ejecución / Rechazar] antes de operaciones críticas (borrar, instalar, enviar)",
+        "Inspector de contexto: Muestra qué PC está asignado a cada paso"
+      ]
+    },
+    {
+      "view_id": "teach_mode",
+      "title": "Modo Enseñar Habilidad",
+      "components": [
+        "Grabador de tareas: 'Iniciar Grabación en PC seleccionado'",
+        "Entrada de explicación dual: Grabación de voz simulada (con visualizador de audio) o Explicación por texto",
+        "Conversor IA: Transforma la grabación en 'Habilidad Reutilizable' con variables configurables (e.g. {{carpeta_destino}}, {{email}})",
+        "Editor de pasos interactivo: Reordenar, editar parámetros, añadir comprobación de programa instalado",
+        "Sistema de versiones (v1.0, v1.1) y registro de correcciones guardadas"
+      ]
+    },
+    {
+      "view_id": "skills_library",
+      "title": "Biblioteca de Habilidades",
+      "components": [
+        "Catálogo de habilidades creadas (e.g., 'Backup Nocturno Bases de Datos', 'Generar Reporte Ventas Excel', 'Limpieza Temporales')",
+        "Rutas adaptativas por PC: Mapeo de rutas de carpetas distintas para Desktop vs Laptop",
+        "Comprobación de programas requeridos en cada PC (e.g., Excel instalado en PC-1, VS Code en PC-2)",
+        "Gestor de Permisos de Seguridad: Carpetas permitidas (Whitelisted folders) y Programas autorizados"
+      ]
+    },
+    {
+      "view_id": "scheduled_tasks",
+      "title": "Tareas Programadas",
+      "components": [
+        "Programador de tareas con expresiones cron amigables (e.g., 'Cada lunes 9:00 AM')",
+        "Selector de PC de destino o modo 'Cualquiera disponible'",
+        "Historial completo de ejecuciones con capturas de pantalla de resultado y logs de éxito/error",
+        "Interruptores de activación/pausa instantánea"
+      ]
+    },
+    {
+      "view_id": "security_audit",
+      "title": "Seguridad & Registro de Actividad",
+      "components": [
+        "Auditoría inmutable de acciones del agente con timestamp, PC, acción y usuario",
+        "Panel de parada de emergencia activa con registro de paradas",
+        "Reglas de confirmación obligatoria: Borrado, Instalación, Conexión externa"
+      ]
+    }
+  ],
+  "mobile_remote_control_features": {
+    "description": "El teléfono móvil funciona como un control remoto háptico para el agente de IA y las computadoras vinculadas",
+    "ui_elements": [
+      "Botón gigante de Parada de Emergencia táctil",
+      "Pill flotante de comando rápido por voz o prompt rápido",
+      "Visualizador de captura de pantalla ultrarrápida del PC en tiempo real",
+      "Notificaciones in-app flotantes con aprobación de 1 toque (Aprobar/Rechazar)",
+      "Navegación adaptada a barra inferior para pulgar"
+    ]
+  },
+  "image_urls": [
+    {
+      "category": "workstation_pc_hero",
+      "url": "https://images.unsplash.com/photo-1593640495253-23196b27a87f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDJ8MHwxfHNlYXJjaHwzfHx3aW5kb3dzJTIwY29tcHV0ZXIlMjBkZXNrdG9wJTIwd29ya3N0YXRpb258ZW58MHx8fHwxNzk2MzMzNTc2fDA&ixlib=rb-4.1.0&q=85",
+      "description": "High-performance dual setup gaming & workstation PC rig representing RIG-DESKTOP-01"
+    },
+    {
+      "category": "pc_secondary_workstation",
+      "url": "https://images.unsplash.com/photo-1619597455322-4fbbd820250a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDJ8MHwxfHNlYXJjaHwyfHx3aW5kb3dzJTIwY29tcHV0ZXIlMjBkZXNrdG9wJTIwd29ya3N0YXRpb258ZW58MHx8fHwxNzk2MzMzNTc2fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Minimalist clean PC workstation for LAPTOP-PRO or secondary terminal"
+    },
+    {
+      "category": "neural_agent_cluster",
+      "url": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTJ8MHwxfHNlYXJjaHwyfHxhcnRpZmljaWFsJTIwaW50ZWxsaWdlbmNlJTIwZ2xvd2luZyUyMHNlcnZlciUyMHRlY2hub2xvZ3l8ZW58MHx8fHwxNzk2MzMzNTgxfDA&ixlib=rb-4.1.0&q=85",
+      "description": "Glowing neural network server architecture representing the KRAI Central orchestrator"
+    }
+  ],
+  "accessibility_and_contrast": {
+    "focus_states": "focus-visible:ring-2 focus-visible:ring-[#C6F432] focus-visible:outline-none",
+    "wcag_aa_compliance": "All body texts use #FFFFFF or #94A3B8 on dark slate #090A0C and #0E1117 (ratio > 7:1)",
+    "screen_reader_labels": "All icon-only buttons (emergency stop, notifications, copy codes) must include aria-label and data-testid",
+    "reduced_motion": "Wrap key animations in prefers-reduced-motion safe classes"
+  },
+  "data_testid_conventions": {
+    "rule": "kebab-case, role-based, semantic",
+    "examples": [
+      "emergency-stop-global-btn",
+      "nav-dashboard-link",
+      "nav-devices-link",
+      "nav-remote-control-link",
+      "nav-agent-chat-link",
+      "nav-teach-mode-link",
+      "nav-skills-library-link",
+      "nav-schedules-link",
+      "nav-security-logs-link",
+      "device-card-pc-1",
+      "generate-pairing-code-btn",
+      "revoke-pairing-key-btn",
+      "agent-chat-input",
+      "agent-chat-send-btn",
+      "agent-plan-step-item",
+      "security-confirm-approve-btn",
+      "security-confirm-reject-btn",
+      "teach-record-start-btn",
+      "teach-voice-input-btn",
+      "skill-save-version-btn",
+      "file-explorer-table",
+      "process-kill-btn",
+      "screenshot-refresh-btn"
+    ]
+  },
+  "instructions_to_main_agent": [
+    "1. Read this entire guidelines file first before writing code.",
+    "2. Maintain strict brand color continuity: Dark obsidian matte #090A0C, Electric Lime #C6F432 for accents/CTA, Cyan #00E5FF for live telemetry, and Signal Rose #FF3366 for the global Emergency Stop button.",
+    "3. Keep the Global Emergency STOP button ALWAYS visible in the persistent top bar and in the mobile quick dock.",
+    "4. All text in UI MUST be in SPANISH (español) as requested in the problem statement.",
+    "5. Use .js / .jsx file extensions for React components (React 19 + Tailwind + Lucide Icons + Framer Motion). Do NOT create .tsx files.",
+    "6. Ensure the responsive design excels on mobile viewports so phones genuinely function as a tactical remote control ('mando').",
+    "7. Implement interactive mock flows with rich state (WebSocket simulation/real-time pulses, file tree navigation, live process list, stepwise agent execution plans, teach mode voice/text conversion, pairing OTP code countdown).",
+    "8. Use Sonner toasts (/app/frontend/src/components/ui/sonner.jsx) for all in-app notifications and security alerts.",
+    "9. NEVER use transparent backgrounds on headers, dropdowns, or modals that sit on top of content. Use solid #0E1117 or backdrop-blur-xl with #0E1117/90."
+  ]
+}

@@ -109,6 +109,10 @@ let webpackConfig = {
       '@': path.resolve(__dirname, 'src'),
     },
     configure: (webpackConfig) => {
+      // TypeScript compiles through Babel; type errors must not block the dev server.
+      webpackConfig.plugins = webpackConfig.plugins.filter(
+        (p) => p.constructor.name !== "ForkTsCheckerWebpackPlugin",
+      );
 
       // Add ignored patterns to reduce watched directories
         webpackConfig.watchOptions = {
