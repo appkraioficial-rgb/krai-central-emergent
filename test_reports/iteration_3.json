@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration 3: tested Motores IA (backend and UI) and re-checked the iteration_2 fixes. Backend: the new test_krai_engines.py has 11 tests and all pass, run sequentially. They cover: GET /api/engines (catalog, default anthropic/claude-sonnet-4-6/emergent, own_keys booleans, local_models); a real cloud test call (reply 'OK', about 2 s); 400 errors for an own key that is not saved, an unknown model, an unknown provider and an undetected local model; saving a key (it is never returned, it is encrypted in the DB, and own_keys becomes true); 409 when deleting the key of the active own-key engine, then a successful delete; isolation between users (the second user sees the defaults, and gets 404 when detecting on another user's PC); local detect finds llama-prueba:latest, the local test answers, and with the local engine active POST /api/chat answers through the local model; Capturas and Portapapeles folders now appear in the Mi nube root; download of an emoji/CJK/quote filename returns 200 with filename*; folder delete cascades without touching a sibling with the same prefix; a '/' in a folder name returns 400; type_credential uses redact=True and db.commands has 0 plaintext chat type_text. The earlier suites pass 43/44; test_chat_list_files failed once under xdist (the LLM replied with a greeting and no plan) and passed when re-run alone, so it is flaky. UI on desktop 1920: the sidebar link, active card, model select, Probar result, Activar updating the card, key save (input clears, row shows 'Tu clave guardada'), own key source, the 409 toast, detect showing the local chip, local test and activate (with the local warning), restore and key delete all work. Mobile 390: the Más sheet link opens /motores and the layout is fine. The active engine was restored to anthropic/claude-sonnet-4-6/emergent and own_keys is empty.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "run_chat_task (local branch)", "issue": "Local-engine replies are saved into chat history, and that history is fed to later cloud chats as the transcript. A weak or echoing local model can pollute the cloud context. This may explain the flaky test_chat_list_files, which happened right after the local chat test."},
+      {"endpoint": "PUT /api/engines/active (local)", "issue": "_validate checks only the saved local_models. A model can stay active after re-detection no longer finds it, or after the device is revoked; chat then fails with '[Error: El PC no está conectado.]'. Consider falling back to the default and showing a clear Spanish message when the local PC is offline."},
+      {"endpoint": "DELETE /api/engines/keys/{provider}", "issue": "Returns 200 for an unknown provider. It should validate against CATALOG."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Engines key-source select", "issue": "Changing the key source does not clear the previous test result, so a stale 'Respuesta: OK' stays visible for the new configuration.", "selector": "[data-testid=engine-key-source-select]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_krai_engines.py", "/app/test_reports/pytest/pytest_engines.xml", "/app/test_reports/pytest/pytest_all.xml"],
+  "action_items": [
+    "Optional: keep local-engine messages out of the cloud chat transcript, or tag them",
+    "Optional: handle a stale or offline local engine gracefully, with a fallback or a clear message",
+    "Optional: call setTest(null) when the key source changes; validate the provider in DELETE /engines/keys"
+  ],
+  "critical_code_review_comments": [
+    "hub.send_command with redact=True replaces all params with {'text':'***'}. That is fine for type_text, but the name is generic: document that it only fits single-secret params.",
+    "test_engine does not wrap a Fernet decrypt failure (for example after CREDENTIALS_KEY rotation), which would give a 500. resolve_engine has the same problem.",
+    "Engines page has no loading or error state when GET /engines fails (it returns null forever)."
+  ],
+  "updated_files": ["/app/backend/tests/test_krai_engines.py"],
+  "success_rate": {"backend": "100% (11/11 new; earlier suites 43/44 with 1 flaky LLM test)", "frontend": "100%"},
+  "flaky_tests": ["test_krai_backend.py::test_chat_list_files: 1 of 2 runs failed (no plan, greeting reply) under xdist; passed alone"],
+  "seed_data_creation": "None kept. TEST_ cloud files and folders, the clipboard image item and the 2 TEST_ local-chat messages were deleted by id/task_id. The fake own keys (openai/gemini) were deleted. The active engine was restored to anthropic/claude-sonnet-4-6/emergent. local_models still holds llama-prueba:latest from detect (expected).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "From /app/memory/test_credentials.md; worked.",
+  "context_for_next_testing_agent": "Run test_krai_engines.py with '-n 0' (it changes per-user global engine state, so do not run it in parallel with the chat tests). The fake Ollama and the PC Prueba agent were already running in the pod. Clerk tickets are single-use."
+}

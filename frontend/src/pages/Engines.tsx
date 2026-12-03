@@ -50,7 +50,7 @@ export default function Engines() {
               </SelectContent>
             </Select>
             {choice.provider !== "local" && (
-              <Select value={choice.key_source} onValueChange={(v) => setSel({ ...choice, key_source: v })}>
+              <Select value={choice.key_source} onValueChange={(v) => { setSel({ ...choice, key_source: v }); setTest(null); }}>
                 <SelectTrigger data-testid="engine-key-source-select"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="emergent">Clave universal de Emergent</SelectItem>

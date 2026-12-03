@@ -89,6 +89,8 @@ async def set_key(body: KeyIn, user_id: str = Depends(uid)):
 
 @router.delete("/engines/keys/{provider}")
 async def del_key(provider: str, user_id: str = Depends(uid)):
+    if provider not in CATALOG:
+        raise HTTPException(404, "Proveedor desconocido")
     s = await get_settings(user_id)
     if (s.get("active") or {}).get("provider") == provider and (s.get("active") or {}).get("key_source") == "own":
         raise HTTPException(409, "Ese motor está en uso con tu clave: cambia de motor primero")

@@ -221,13 +221,17 @@ async def _dispatch(user_id, task_id, name, args, plan):
 
 
 async def run_chat_task(user_id, task_id, text):
-    plan, full, started, used_tools = [], "", time.time(), False
+    plan, full, started, used_tools, eng_kind = [], "", time.time(), False, "cloud"
     try:
         history = await db.chat_messages.find({"user_id": user_id}, {"_id": 0}).sort("created_at", -1).to_list(10)
-        transcript = "\n".join(f"{m['role']}: {m['content'][:600]}" for m in reversed(history[1:]))
+        transcript = "\n".join(f"{m['role']}: {m['content'][:600]}" for m in reversed(history[1:]) if m.get("engine") != "local")
         eng = await engine(user_id)
         prompt = (f"Conversación previa:\n{transcript}\n\n" if transcript else "") + f"Petición: {text}"
         if eng["provider"] == "local":
+            eng_kind = "local"
+            if not hub.online(eng["device_id"]):
+                full = "El PC con el modelo local está apagado o desconectado. Enciéndelo o elige otro motor en Motores IA."
+                return
             full = await complete(user_id, eng, "Eres KRAI, asistente personal. Responde en español. Con un modelo local no puedes controlar los PCs.", prompt)
             await users.send(user_id, {"type": "chat", "task_id": task_id, "kind": "delta", "text": full})
             return
@@ -274,7 +278,7 @@ async def run_chat_task(user_id, task_id, text):
         if not plan and used_tools:
             plan = [{"title": text[:90], "status": "done", "note": ""}]
         await db.chat_messages.insert_one({"id": new_id(), "user_id": user_id, "role": "assistant", "content": full.strip(),
-                                           "plan": plan, "task_id": task_id, "created_at": iso()})
+                                           "plan": plan, "engine": eng_kind, "task_id": task_id, "created_at": iso()})
         await users.send(user_id, {"type": "chat", "task_id": task_id, "kind": "done", "text": full.strip(), "plan": plan})
 
 

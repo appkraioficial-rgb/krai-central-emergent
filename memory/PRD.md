@@ -25,7 +25,13 @@ App web responsive (PC y móvil) + agente nuevo para Windows. Un solo agente de 
 - Confirmación antes de borrar/instalar/ejecutar/enviar fuera; botón PARAR TODO; registro completo; avisos in-app.
 - Versión móvil con barra inferior y tarjetas de confirmación de un toque.
 
+## Implementado (2026-12-03, ronda 2)
+- Transferencias: menú con Mi nube (archivos en la nube de la app, carpetas, subir/descargar, enviar a un PC y traer de un PC), envíos PC→PC, portapapeles compartido (texto, enlaces, imágenes; PC ↔ web) y captura con anotaciones (lápiz, recuadro, deshacer; guardar en Mi nube o enviar a un PC).
+- Credenciales cifradas (Fernet); el agente solo las escribe tras aprobación y nunca se guardan en claro en el registro.
+- Enlaces externos: accesos directos (GitHub, Gmail, Calendario, Drive, Slack, WhatsApp, correo).
+- Motores IA: elegir motor (Claude/OpenAI/Gemini con clave universal o propia cifrada), probar antes de activar, detectar modelos locales (Ollama/LM Studio) en un PC y usarlos para conversar.
+
 ## Pendiente / backlog
 - P0: probar con un PC Windows real (capturas, ratón, grabación, pausa por input). Validar Lightroom (paso 4): importar con pantalla; preset/exportar con KRAIBridge.lrplugin (experimental).
-- P1: vista en vivo de pantalla (actualmente solo capturas); arrastrar pasos para ordenarlos; selector de fecha con el estilo de la app.
+- P1: que el agente use Gmail/Calendario/Drive/Slack/GitHub (conectar cuentas); vista en vivo de pantalla (actualmente solo capturas); arrastrar pasos para ordenarlos; selector de fecha con el estilo de la app.
 - P2: avisos por email/WhatsApp; más plugins (Photoshop, Excel); firma digital del .exe.
