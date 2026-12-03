@@ -34,7 +34,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ClerkAuthProvider>
-        <Toaster theme="dark" position="top-right" richColors closeButton />
+        <Toaster theme="dark" position="top-center" offset={76} richColors closeButton />
         <Routes>
           <Route path="/sign-in/*" element={<AuthShell><SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" withSignUp /></AuthShell>} />
           <Route path="/sign-up/*" element={<AuthShell><SignUp routing="path" path="/sign-up" signInUrl="/sign-in" /></AuthShell>} />

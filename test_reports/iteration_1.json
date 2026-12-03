@@ -1,0 +1,56 @@
+{
+  "summary": "Full backend + frontend test of KRAI Central against the public URL with the simulated Linux agent 'PC Prueba' (online the whole time, never revoked or deleted). Backend: 27 pytest tests (auth 401/200, pairing + reused code 400, revoke of a new TEST device + agent WS rejected 'unauthorized', list_dir + request_id idempotency (duplicate:true), delete 428 without confirmed, confirmed copy/delete, process list, same-device transfer with SHA-256 check, skill CRUD/versions/restore/corrections, run permissions allowed vs /etc 'Carpeta no aprobada', delete confirmation approve/reject, emergency stop/resume, cron 401, weekly schedule label 'Cada lunes, miércoles a las 09:30', scheduler loop: offline device -> 'missed' + notice, online device -> run with trigger schedule, isolation with a second Clerk user, real-LLM chat). 26/27 pass. The one failure: chat replies correctly but saves plan=[] for a simple single-step request (2 of 2 runs). Frontend (ticket sign-in): dashboard stats, pairing code (6 digits + countdown), file explorer navigation + copy dialog (file really copied), Apps process list, Transfers tab, Skill editor with all 7 tabs + save version (v2 shows in Versiones), Schedules create dialog, Activity table, Teach explanation-only -> skill created -> editor, Chat multi-step with live plan (2/2 done), mobile 390px with bottom dock + stop button + confirmations dock Aprobar (file deleted). These UI flows work. Main issues: (1) the emergency-stop toast covers the REANUDAR button; (2) skills made in Teach mode cannot run (wrong param names, and {{var}} templates in permissions are never filled in); (3) the folder permission check can be bypassed through param names it does not know; (4) a reload race in the skill editor can wipe edits.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "/api/teach/convert (ai.py TEACH_SYS)", "issue": "The prompt never gives the param names for each action, so Claude made copy params {source, destination}. The agent expects {src, dst}, and running the skill fails with \"Falta el dato 'src'\". Reproduced: teach 'Copia el archivo /root/kt/files/foto1.raw a /root/kt/files/backup.raw' -> run failed.", "priority": "HIGH"},
+      {"endpoint": "runner.check_permissions", "issue": "permissions.folders is never rendered with the run variables. Teach-generated skills put permissions.folders=['{{carpeta}}'], so every path is denied. Reproduced: skill with folders ['{{carpeta}}'] and list_dir {{carpeta}}=/root/kt/files -> failed 'Carpeta no aprobada ... /root/kt/files'.", "priority": "HIGH"},
+      {"endpoint": "runner.check_permissions (security)", "issue": "Only top-level keys in PATH_KEYS (path/src/dst/folder/catalog/output) are checked. Unknown key names (e.g. 'source', confirmed: the check passed and the step reached the agent) and nested plugin params (params.params.folder) skip the folder restriction completely. Use an allowlist per action, or reject unknown path-like keys, and walk nested params.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "/api/chat (ai.py run_chat_task)", "issue": "Simple requests ('Lista los archivos de /root/kt/files en PC Prueba') skip make_plan, so the saved assistant message has plan=[] (2 of 2 runs). Multi-step requests do create a plan. To guarantee a plan, force make_plan on the first turn or build a 1-step plan when the first tool call is not make_plan."},
+      {"endpoint": "/api/chat", "issue": "Text from different tool turns is joined with no separator: 'Procedo.Copia realizada'. Add '\\n\\n' between turns."},
+      {"endpoint": "hub.send_command", "issue": "Two concurrent requests with the same request_id both pass the find_one check. The second insert then hits the unique index and raises DuplicateKeyError -> 500. Catch DuplicateKeyError and return 409 duplicate."},
+      {"endpoint": "routes_schedules._missed", "issue": "The 'missed' run doc has no device_name, so the dashboard and Historial show a blank PC name ('· 3/12/26')."},
+      {"endpoint": "runner._finish", "issue": "Every run ends with a screenshot attempt. When it fails, a FAILED 'screenshot' entry is written to the activity log, which clutters the security log (always the case on Linux; also on Windows when the screen is locked)."},
+      {"endpoint": "DELETE /api/schedules/{id}", "issue": "Returns ok:true for unknown or foreign ids instead of 404."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "StopButton + Toaster (App.tsx position='top-right')", "issue": "After PARAR TODO, the toast 'Parada de emergencia: todo detenido' appears exactly on top of the REANUDAR button. The pointer is over the toast, which pauses its auto-dismiss, so REANUDAR stays blocked until the user closes the toast (Playwright click timed out for 30s, 'sonner toast intercepts pointer events'). Same overlap on mobile (top toast covers the header). Move the Toaster to bottom-right (or offset it) and keep the stop/resume button above it (z-index).", "selector": "[data-testid='emergency-resume-btn']", "priority": "HIGH"},
+      {"component": "SkillEditor", "issue": "useEffect(() => setS(data), [data]) copies server data over local edits whenever data is set again (the StrictMode double fetch in dev, or any later reload). Reproduced once: after 'Crear a mano', the name typed right away (TEST_ui_skill) was reset to 'Nueva habilidad' and saved like that, while later edits (variables) were kept. Only set s once per id, or skip the copy when s is dirty.", "selector": "[data-testid='skill-name-input']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Teach -> run skill", "issue": "The teach-generated skill opens in the editor fine but cannot run (see backend: wrong param names and template permissions).", "affected_selectors": ["teach-convert-btn", "skill-run-btn"]}
+    ],
+    "design_issues": [
+      {"screen": "Schedules dialog", "issues": ["The 'Una vez' date uses the native <input type='date'> and the time uses native type='time'. Use the shadcn Calendar/Popover to match the theme."]},
+      {"screen": "SkillEditor", "issues": ["Deleting a skill uses window.confirm (native dialog). Use the AlertDialog for consistency."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_krai_backend.py", "/app/backend/tests/conftest.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Move or offset the sonner Toaster so toasts never cover the PARAR TODO / REANUDAR button (desktop and mobile)",
+    "TEACH_SYS: give the exact params for each action (list_dir{path}, copy/move{src,dst}, delete{path}, open_app{target,args}, ...) and/or check the steps generated by teach_convert",
+    "check_permissions: render permissions.folders/programs with the run variables before checking",
+    "check_permissions: reject or check unknown path-like param keys and nested plugin params (security bypass)",
+    "Chat: guarantee a plan (make_plan) even for single-step requests; add a separator between text from different turns",
+    "SkillEditor: stop server refetches from overwriting local edits",
+    "Minor: handle the DuplicateKeyError race on request_id; add device_name to missed runs; 404 on deleting an unknown schedule; less activity noise from the final screenshot"
+  ],
+  "critical_code_review_comments": [
+    "runner.check_permissions: path matching works on the top-level keys only, and templates in permissions are not rendered (see above)",
+    "ai.TEACH_SYS: no params schema for each action, while the device_action tool description has one. Reuse that schema.",
+    "hub.send_command: the duplicate check and the insert are not atomic",
+    "core.request_confirmation waits up to 600s inside the runner task. That is fine, but in-memory _conf_waiters/RUNS are lost on backend restart: runs left as 'running' and pending confirmations are never cleaned up at startup",
+    "SkillEditor's useFetch -> setS overwrite pattern can lose user input"
+  ],
+  "updated_files": ["/app/backend/tests/conftest.py", "/app/backend/tests/test_krai_backend.py"],
+  "success_rate": {"backend": "96% (26/27)", "frontend": "~90% (all requested flows work; the REANUDAR click is blocked by the toast; one edit-loss race)"},
+  "test_credentials": "From /app/memory/test_credentials.md; token/ticket via python scripts/clerk_test_token.py (second user: other+clerk_test@example.com)",
+  "seed_data_creation": "No seed data. TEST_ skills, schedules and devices were deleted by id. Left behind (no delete API): TEST_ runs, notices and activity entries; 4 chat messages in the test user's chat; 'PC Prueba' untouched and online, stop state = false. Temporary files under /root/kt/files were removed (only foto1.raw remains).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run the backend suite with: cd /app/backend && python -m pytest tests/ -n 0 (serial is required: stop/resume is global per account). test_chat_list_files uses a real LLM and fails while the chat skips make_plan. Clerk sign-in tickets are single-use: create a new one for each browser_automation call. Tests change schedule next_run directly in Mongo (only for schedules they created) to drive the 20s scheduler loop. Screenshots/mouse fail on the Linux agent (expected).",
+  "rca of the issue": "Toast overlap: Toaster position top-right sits over the header's StopButton; hovering the toast pauses its timer. Teach runs failing: the TEACH_SYS prompt has no params schema, and check_permissions uses skill.permissions raw without render(). Permission bypass: check_permissions walks the fixed PATH_KEYS at the top level only."
+}

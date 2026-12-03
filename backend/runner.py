@@ -7,7 +7,6 @@ from core import clean, db, iso, is_stopped, log_activity, new_id, notify, save_
 from hub import AgentOffline, CommandError, hub
 
 RUNS: dict[str, dict] = {}
-PATH_KEYS = ("path", "src", "dst", "folder", "catalog", "output")
 
 
 class LimitError(Exception):
@@ -48,15 +47,35 @@ def _norm(p: str) -> str:
     return str(p).replace("/", "\\").rstrip("\\").lower()
 
 
-def check_permissions(skill: dict, action: str, params: dict):
-    perms = skill.get("permissions") or {}
+FILE_ACTIONS = {"list_dir", "copy", "move", "delete", "mkdir", "read_chunk", "write_chunk", "file_hash", "finalize_file", "plugin"}
+
+
+def _looks_like_path(v: str) -> bool:
+    return bool(re.match(r"^([a-zA-Z]:[\\/]|[\\/]|~|\.\.?[\\/])", v))
+
+
+def _strings(obj):
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            yield from _strings(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _strings(v)
+
+
+def check_permissions(skill: dict, action: str, params: dict, vars_: dict | None = None):
+    perms = render(skill.get("permissions") or {}, vars_ or {})
     folders = [_norm(f) for f in perms.get("folders", []) if f]
     programs = [p.lower() for p in perms.get("programs", []) if p]
-    for k in PATH_KEYS:
-        if k in params and params[k]:
-            p = _norm(params[k])
-            if not any(p == f or p.startswith(f + "\\") for f in folders):
-                raise PermissionDenied(f"Carpeta no aprobada para esta habilidad: {params[k]}")
+    if action in FILE_ACTIONS:
+        for v in _strings(params):
+            if not _looks_like_path(v):
+                continue
+            p = _norm(v)
+            if ".." in p.split("\\") or not any(p == f or p.startswith(f + "\\") for f in folders):
+                raise PermissionDenied(f"Carpeta no aprobada para esta habilidad: {v}")
     if action in ("open_app", "close_app", "check_program", "plugin"):
         target = str(params.get("target") or params.get("name") or params.get("pid") or "").lower()
         if not any(p in target for p in programs):
@@ -122,7 +141,7 @@ async def _wait_resume(run_id, status, reason):
     await _save(run_id, status="running", pause_reason=None)
 
 
-async def _exec_step(run_id, skill, step, idx, user_id, device_id, budget):
+async def _exec_step(run_id, skill, step, idx, user_id, device_id, budget, vars_):
     t = step.get("type", "action")
     if t == "wait":
         await asyncio.sleep(min(float(step.get("seconds", 1)), 120))
@@ -145,7 +164,7 @@ async def _exec_step(run_id, skill, step, idx, user_id, device_id, budget):
         raise NeedsHelp(res["reason"])
     else:
         action, params = step.get("action"), step.get("params") or {}
-        check_permissions(skill, action, params)
+        check_permissions(skill, action, params, vars_)
         await guarded_command(user_id, device_id, action, params, "skill", f"Habilidad {skill['name']}")
 
 
@@ -172,7 +191,7 @@ async def _execute(run_id):
             await _save(run_id, current_step=i + 1)
             await _log(run_id, f"Paso {i + 1}: {step.get('description') or step.get('action') or step.get('goal')}", "running", step=i)
             try:
-                await _exec_step(run_id, skill, step, i, user_id, device_id, budget)
+                await _exec_step(run_id, skill, step, i, user_id, device_id, budget, run["variables"])
             except CommandError as e:
                 if e.code == "paused_user":
                     await _wait_resume(run_id, "paused", "Has usado el ratón o el teclado")
@@ -204,7 +223,7 @@ async def _finish(run_id, status, error=None):
     shots = run.get("shots", [])
     if hub.online(run["device_id"]) and not await is_stopped(user_id):
         try:
-            shot = await hub.send_command(user_id, run["device_id"], "screenshot", {"max_width": 1280, "quality": 60}, 30, source="skill")
+            shot = await hub.send_command(user_id, run["device_id"], "screenshot", {"max_width": 1280, "quality": 60}, 30, source="final")
             shots.append(await save_screenshot(user_id, shot["image"], run["device_id"], "run", run_id))
         except Exception:
             pass
@@ -230,6 +249,13 @@ def resume_run(run_id, correction=None):
     ctl["correction"] = correction
     ctl["resume"].set()
     return True
+
+
+async def cleanup_after_restart():
+    """In-memory run state is lost on restart: close what was left open."""
+    await db.runs.update_many({"status": {"$in": ["running", "paused", "needs_help"]}},
+                              {"$set": {"status": "failed", "error": "El servidor se reinició durante la ejecución", "finished_at": iso()}})
+    await db.confirmations.update_many({"status": "pending"}, {"$set": {"status": "expired"}})
 
 
 async def cancel_user_runs(user_id):

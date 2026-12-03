@@ -11,6 +11,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { errMsg, fmtDate, useApi, useFetch } from "@/lib/api";
 
 function ListEditor({ items, onChange, placeholder, testid }: { items: string[]; onChange: (v: string[]) => void; placeholder: string; testid: string }) {
@@ -74,15 +78,16 @@ export default function SkillEditor() {
   const [note, setNote] = useState("");
   const [corr, setCorr] = useState("");
   const [running, setRunning] = useState(false);
-  useEffect(() => { if (data) setS(JSON.parse(JSON.stringify(data))); }, [data]);
+  const apply = (d: any) => { setData(d); setS(JSON.parse(JSON.stringify(d))); };
+  useEffect(() => { if (data && (!s || s.id !== data.id)) setS(JSON.parse(JSON.stringify(data))); }, [data, s]);
   if (!s) return null;
   const set = (k: string, v: any) => setS({ ...s, [k]: v });
   const save = async () => {
-    try { const r = await api.put(`/skills/${id}`, { ...s, note }); setData(r.data); setNote(""); reloadVersions(); toast.success(`Guardada como v${r.data.version}`); }
+    try { const r = await api.put(`/skills/${id}`, { ...s, note }); apply(r.data); setNote(""); reloadVersions(); toast.success(`Guardada como v${r.data.version}`); }
     catch (e) { toast.error(errMsg(e)); }
   };
   const restore = async (v: number) => {
-    try { const r = await api.post(`/skills/${id}/restore/${v}`); setData(r.data); reloadVersions(); toast.success(`Restaurada la v${v}`); } catch (e) { toast.error(errMsg(e)); }
+    try { const r = await api.post(`/skills/${id}/restore/${v}`); apply(r.data); reloadVersions(); toast.success(`Restaurada la v${v}`); } catch (e) { toast.error(errMsg(e)); }
   };
   const addCorrection = async () => {
     if (!corr.trim()) return;
@@ -90,6 +95,7 @@ export default function SkillEditor() {
     setCorr("");
     const r = await api.get(`/skills/${id}`);
     setData(r.data);
+    setS({ ...s, corrections: r.data.corrections, steps: r.data.steps });
     toast.success("Corrección guardada");
   };
   const perms = s.permissions || { folders: [], programs: [] };
@@ -98,8 +104,15 @@ export default function SkillEditor() {
       <PageHeader eyebrow={`Habilidad · v${s.version}`} title={s.name}>
         <Button onClick={() => setRunning(true)} className="bg-[#00E5FF] text-[#090A0C] hover:bg-[#00C8E0]" data-testid="skill-run-btn"><Play className="h-4 w-4 mr-1" />Ejecutar</Button>
         <Button onClick={save} className="bg-[#C6F432] text-[#090A0C]" data-testid="skill-save-version-btn"><Save className="h-4 w-4 mr-1" />Guardar versión</Button>
-        <Button variant="outline" size="icon" aria-label="Borrar habilidad" data-testid="skill-delete-btn"
-          onClick={async () => { if (window.confirm("¿Borrar esta habilidad?")) { await api.delete(`/skills/${id}`); navigate("/habilidades"); } }}><Trash2 className="h-4 w-4" /></Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild><Button variant="outline" size="icon" aria-label="Borrar habilidad" data-testid="skill-delete-btn"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+          <AlertDialogContent className="bg-[#0E1117] border-[#222B3D]">
+            <AlertDialogHeader><AlertDialogTitle>¿Borrar «{s.name}»?</AlertDialogTitle>
+              <AlertDialogDescription>Se borra con todas sus versiones y se pausan sus tareas programadas.</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction className="bg-[#FF3366]" data-testid="skill-delete-confirm-btn" onClick={async () => { await api.delete(`/skills/${id}`); navigate("/habilidades"); }}>Borrar</AlertDialogAction></AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </PageHeader>
       <div className="grid lg:grid-cols-3 gap-4 mb-4">
         <Input value={s.name} onChange={(e) => set("name", e.target.value)} placeholder="Nombre" data-testid="skill-name-input" />

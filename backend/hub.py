@@ -1,6 +1,7 @@
 import asyncio
 
 from fastapi import WebSocket
+from pymongo.errors import DuplicateKeyError
 
 from core import db, iso, is_stopped, log_activity, new_id, users
 
@@ -68,7 +69,10 @@ class AgentHub:
         cid = new_id()
         cmd = {"id": cid, "user_id": user_id, "device_id": device_id, "action": action, "params": params or {},
                "request_id": request_id, "source": source, "status": "sent", "created_at": iso()}
-        await db.commands.insert_one(dict(cmd))
+        try:
+            await db.commands.insert_one(dict(cmd))
+        except DuplicateKeyError:
+            raise CommandError("Orden duplicada: ya se recibió y no se ejecuta otra vez.", "duplicate")
         fut = asyncio.get_event_loop().create_future()
         self.pending[cid] = fut
         try:
@@ -86,7 +90,7 @@ class AgentHub:
         stored = {k: v for k, v in data.items() if k not in ("image", "data")} if isinstance(data, dict) else {}
         await db.commands.update_one({"id": cid}, {"$set": {"status": "ok" if ok else "error", "result": stored,
                                                             "error": msg.get("error"), "done_at": iso()}})
-        if action not in QUIET or not ok:
+        if action not in QUIET or (not ok and source != "final"):
             await log_activity(user_id, "command", f"{action}", str(params or {})[:300], device_id,
                                "ok" if ok else "failed", {"source": source, "error": msg.get("error")})
         if not ok:

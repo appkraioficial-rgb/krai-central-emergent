@@ -18,7 +18,7 @@ from routes_control import router as control_router  # noqa: E402
 from routes_devices import router as devices_router  # noqa: E402
 from routes_schedules import router as schedules_router, scheduler_loop  # noqa: E402
 from routes_skills import router as skills_router  # noqa: E402
-from runner import on_agent_event  # noqa: E402
+from runner import cleanup_after_restart, on_agent_event  # noqa: E402
 
 INDEXES: dict[str, list[IndexModel]] = {
     "devices": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("user_id", ASCENDING)])],
@@ -72,6 +72,7 @@ async def root():
 @app.on_event("startup")
 async def startup():
     hub.event_handler = on_agent_event
+    await cleanup_after_restart()
     app.state.index_task = asyncio.create_task(ensure_indexes())
     app.state.scheduler = asyncio.create_task(scheduler_loop())
     try:

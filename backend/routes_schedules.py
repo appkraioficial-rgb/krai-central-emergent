@@ -98,12 +98,14 @@ async def update_schedule(sid: str, body: ScheduleIn, user_id: str = Depends(uid
 
 @router.delete("/schedules/{sid}")
 async def delete_schedule(sid: str, user_id: str = Depends(uid)):
-    await db.schedules.delete_one({"id": sid, "user_id": user_id})
+    if (await db.schedules.delete_one({"id": sid, "user_id": user_id})).deleted_count == 0:
+        raise HTTPException(404, "Tarea no encontrada")
     return {"ok": True}
 
 
 async def _missed(s, reason):
-    run = {"id": new_id(), "user_id": s["user_id"], "skill_id": s["skill_id"], "skill_name": s.get("name") or "Tarea programada",
+    dev = await db.devices.find_one({"id": s["device_id"]}) or {}
+    run = {"device_name": dev.get("name", ""), "id": new_id(), "user_id": s["user_id"], "skill_id": s["skill_id"], "skill_name": s.get("name") or "Tarea programada",
            "device_id": s["device_id"], "trigger": "schedule", "schedule_id": s["id"], "status": "missed", "error": reason,
            "log": [{"at": iso(), "msg": reason, "status": "warning"}], "shots": [], "started_at": iso(), "finished_at": iso()}
     await db.runs.insert_one(run)

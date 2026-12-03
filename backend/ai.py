@@ -12,6 +12,11 @@ AGENT_ACTIONS = ["list_dir", "copy", "move", "delete", "mkdir", "list_processes"
                  "hotkey", "scroll", "plugin", "list_plugins"]
 
 
+PARAMS_DOC = ("list_dir{path}, copy{src,dst}, move{src,dst}, delete{path}, mkdir{path}, open_app{target,args}, "
+              "close_app{name|pid}, check_program{name}, run_command{command}, mouse_click{x,y,button,double}, "
+              "type_text{text}, hotkey{keys:[...]}, scroll{dy}, screenshot{}, plugin{name,action,params}")
+
+
 def llm(session: str, system: str) -> LlmChat:
     return LlmChat(api_key=EMERGENT_KEY, session_id=session, system_message=system).with_model(*AI_MODEL)
 
@@ -100,7 +105,7 @@ async def screen_goal(user_id, device_id, goal, hints="", max_iters=6, on_log=No
 CHAT_SYS = """Eres KRAI, el agente de IA personal del usuario. Controlas sus PCs Windows vinculados.
 Responde siempre en español, breve y claro, en texto plano (sin tablas, sin emojis, sin encabezados markdown).
 Para cualquier petición que implique hacer algo en un PC:
-1. Llama primero a make_plan con los pasos (máx. 8).
+1. Llama SIEMPRE primero a make_plan con los pasos (máx. 8), aunque sea un solo paso.
 2. Ejecuta cada paso, marcándolo con set_step (running → done/failed).
 3. Prefiere habilidades guardadas (run_skill) y acciones directas (device_action) antes que manejar la pantalla (screen_task).
 Las acciones peligrosas (borrar, instalar, ejecutar comandos, enviar fuera) piden confirmación automáticamente.
@@ -114,7 +119,7 @@ TOOLS = [
                     "note": {"type": "string"}}, "required": ["index", "status"]}}},
     {"type": "function", "function": {"name": "list_devices", "description": "Lista los PCs vinculados y si están en línea",
      "parameters": {"type": "object", "properties": {}}}},
-    {"type": "function", "function": {"name": "device_action", "description": "Ejecuta una acción en un PC. params: list_dir{path}, copy/move{src,dst}, delete{path}, mkdir{path}, open_app{target,args}, close_app{name|pid}, check_program{name}, run_command{command}, mouse_click{x,y}, type_text{text}, hotkey{keys}, plugin{name,action,params}",
+    {"type": "function", "function": {"name": "device_action", "description": "Ejecuta una acción en un PC. Parámetros exactos: " + PARAMS_DOC,
      "parameters": {"type": "object", "properties": {"device_id": {"type": "string"}, "action": {"type": "string", "enum": AGENT_ACTIONS},
                     "params": {"type": "object"}}, "required": ["device_id", "action"]}}},
     {"type": "function", "function": {"name": "screen_task", "description": "Maneja la pantalla del PC mirando capturas hasta cumplir un objetivo visual concreto",
@@ -181,7 +186,7 @@ async def _dispatch(user_id, task_id, name, args, plan):
 
 
 async def run_chat_task(user_id, task_id, text):
-    plan, full, started = [], "", time.time()
+    plan, full, started, used_tools = [], "", time.time(), False
     try:
         history = await db.chat_messages.find({"user_id": user_id}, {"_id": 0}).sort("created_at", -1).to_list(10)
         transcript = "\n".join(f"{m['role']}: {m['content'][:600]}" for m in reversed(history[1:]))
@@ -192,6 +197,9 @@ async def run_chat_task(user_id, task_id, text):
                 full += "\n\n[Detenido por la parada de emergencia]"
                 break
             pending = []
+            if full and not full.endswith("\n"):
+                full += "\n\n"
+                await users.send(user_id, {"type": "chat", "task_id": task_id, "kind": "delta", "text": "\n\n"})
             async for ev in chat.stream_message(msg):
                 if isinstance(ev, TextDelta):
                     full += ev.content
@@ -200,6 +208,7 @@ async def run_chat_task(user_id, task_id, text):
                     pending.append(ev.tool_call)
                 elif isinstance(ev, StreamDone):
                     break
+            used_tools = used_tools or bool(pending)
             if not pending:
                 break
             for tc in pending:
@@ -221,6 +230,8 @@ async def run_chat_task(user_id, task_id, text):
         full += f"\n\n[Error: {e}]"
     finally:
         CHAT_TASKS.pop(task_id, None)
+        if not plan and used_tools:
+            plan = [{"title": text[:90], "status": "done", "note": ""}]
         await db.chat_messages.insert_one({"id": new_id(), "user_id": user_id, "role": "assistant", "content": full.strip(),
                                            "plan": plan, "task_id": task_id, "created_at": iso()})
         await users.send(user_id, {"type": "chat", "task_id": task_id, "kind": "done", "text": full.strip(), "plan": plan})
@@ -238,6 +249,9 @@ Responde SOLO JSON con esta forma:
    {{"type": "wait", "seconds": 2, "description": "..."}},
    {{"type": "check", "program": "lightroom", "description": "..."}}
  ]}}
+Parámetros EXACTOS de cada acción (usa estos nombres): {PARAMS_DOC}
+Plugins: lightroom{{find, open_catalog{{catalog}}, queue_export{{preset,output,collection}}}}.
+En permissions.folders pon rutas reales o {{{{clave}}}} de una variable de carpeta. Conserva las rutas exactamente como las escribe el usuario.
 Reglas: usa {{{{clave}}}} en params/goal para lo que cambia cada vez (carpetas, presets, nombres).
 Prefiere acciones directas y plugins (action "plugin" con params {{"name","action","params"}}) y usa "screen" solo cuando no haya otra forma.
 Todo en español."""
