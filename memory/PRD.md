@@ -36,6 +36,9 @@ App web responsive (PC y móvil) + agente nuevo para Windows. Un solo agente de 
 - Alexa: skill privada del usuario → /api/alexa/hook/<token> (+ ID de skill y comprobación de hora); órdenes por voz al chat del agente; «para todo» = parada de emergencia.
 - Control remoto en vivo: pantalla por WebSocket (2-6 fps, JPEG) y ratón/teclado desde cualquier dispositivo; se corta con PARAR TODO o tras 3 min sin actividad.
 
+## Implementado (2026-12-03, ronda 4)
+- Agente KRAI: proyectos e hilos (crear, mover, archivar, borrar), adjuntar cualquier archivo (texto se lee, imágenes con visión, el resto queda en Mi nube), conversación continua por voz (detección de silencio + Whisper + voz del navegador), frase de activación configurable («hola krai») mientras la app está abierta.
+
 ## Pendiente / backlog
 - P0: probar con un PC Windows real (capturas, ratón, grabación, pausa por input). Validar Lightroom (paso 4): importar con pantalla; preset/exportar con KRAIBridge.lrplugin (experimental).
 - P1: que el agente use Gmail/Calendario/Drive/Slack/GitHub (conectar cuentas); vista en vivo de pantalla (actualmente solo capturas); arrastrar pasos para ordenarlos; selector de fecha con el estilo de la app.

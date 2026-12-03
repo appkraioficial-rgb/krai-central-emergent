@@ -1,0 +1,19 @@
+{
+  "summary": "Iteration 6 re-test of the iteration 5 fixes. All 5 fixes are verified. Backend: new test_krai_iter6.py 4/4 passed, plus the test_krai_threads.py regression 4/4 passed (TestChat skipped to save LLM calls). Covered: PATCH project with '' or '   ' -> 400 'Pon un nombre' and the name stays the same; a valid rename is trimmed; an archived-only patch still works; POST /threads with project_id creates the thread inside the project (checked with GET); unknown or other user's project_id -> 400 'Proyecto no encontrado' and no thread is created. UI (2 real LLM messages): (1) The page auto-selected ALEXA with 2 messages. Nuevo hilo -> title 'NUEVO HILO', 0 messages, no thread controls. Sending a message -> exactly 1 new thread in /api/threads (3 -> 4), titled with the message text, and the reply 'hola' is shown; the ALEXA thread was not touched. (2) Deleting the thread from the UI (confirm accepted) -> 'NUEVO HILO', 0 messages, thread removed from the API. (3) A pre-created TEST thread was auto-selected, deleted from the UI, then voice mode was opened (fake mic plus mocked /api/transcribe). getUserMedia was called once over the whole session, even while Agent re-rendered during streaming. /api/transcribe was called once. States went Te escucho… -> Pensando… -> Te escucho…. voice-mode-heard and voice-mode-reply ('perfecto') were shown. POST /api/chat sent thread_id null -> 200 (no 404) and created a new thread; there were no error toasts. Closing with X removes the overlay and sets __kraiVoiceActive=false.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_krai_iter6.py", "/app/backend/tests/test_krai_threads.py", "/app/test_reports/pytest/iter6.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "VoiceMode.tsx: the fix is correct. ask and onClose are kept in refs, loop depends only on [api] (useApi is memoised and stable), the effect uses [open, loop], and each session gets its own abort object.",
+    "Agent.tsx: the autoPicked ref limits auto-select to the first load, which fixes both Nuevo hilo and delete. Side effect (not a bug): reloading /chat always opens the most recent thread.",
+    "The 'Respondiendo…' (speaking) state could not be seen in headless Chromium, because speechSynthesis has no voices there and ends at once. Spoken output was not verified.",
+    "Still open from iteration 5 (not in scope): speak-replies-toggle is stored in localStorage only, and WakeSettings always sends speak_replies: true."
+  ],
+  "updated_files": ["/app/backend/tests/test_krai_iter6.py (new)"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% (all requested flows)"},
+  "seed_data_creation": "TEST_ projects and threads were created and then deleted by id (including the 2 LLM threads a67a3adf… and 89abb9b0…). The user's 3 existing threads (ALEXA etc.) were not changed. Thread count after the tests is the same as before (3).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run the backend tests with -n 0. To test voice in headless, use an init script that overrides getUserMedia with an oscillator MediaStreamDestination (gain 1 for 1s, then 0), and page.route('**/api/transcribe') returning text once and then ''. Window counter __gum should stay at 1. Use an async dialog handler that accepts the confirm."
+}
