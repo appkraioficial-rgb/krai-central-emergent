@@ -17,8 +17,23 @@ PARAMS_DOC = ("list_dir{path}, copy{src,dst}, move{src,dst}, delete{path}, mkdir
               "type_text{text}, hotkey{keys:[...]}, scroll{dy}, screenshot{}, plugin{name,action,params}")
 
 
-def llm(session: str, system: str) -> LlmChat:
-    return LlmChat(api_key=EMERGENT_KEY, session_id=session, system_message=system).with_model(*AI_MODEL)
+def llm(session: str, system: str, eng: dict | None = None) -> LlmChat:
+    if not eng:
+        return LlmChat(api_key=EMERGENT_KEY, session_id=session, system_message=system).with_model(*AI_MODEL)
+    return LlmChat(api_key=eng["api_key"], session_id=session, system_message=system).with_model(eng["provider"], eng["model"])
+
+
+async def engine(user_id, allow_local=True):
+    from routes_engines import resolve_engine
+    return await resolve_engine(user_id, allow_local)
+
+
+async def complete(user_id, eng, system, text) -> str:
+    if eng["provider"] == "local":
+        res = await hub.send_command(user_id, eng["device_id"], "local_chat", {"server": eng.get("server"), "model": eng["model"],
+                                     "system": system, "prompt": text}, 300, source="ai")
+        return res.get("text", "")
+    return await llm(new_id(), system, eng).send_message(UserMessage(text=text))
 
 
 def parse_json(text: str):
@@ -85,7 +100,7 @@ async def screen_goal(user_id, device_id, goal, hints="", max_iters=6, on_log=No
         shot_id = await save_screenshot(user_id, img, device_id, source, ref)
         prompt = (f"Objetivo: {goal}\nCorrecciones y notas guardadas: {hints or 'ninguna'}\n"
                   f"Intento {i + 1}/{max_iters}. Captura de {shot.get('width')}x{shot.get('height')} px.")
-        resp = await llm(new_id(), SCREEN_SYS).send_message(UserMessage(text=prompt, file_contents=[ImageContent(image_base64=img)]))
+        resp = await llm(new_id(), SCREEN_SYS, await engine(user_id, False)).send_message(UserMessage(text=prompt, file_contents=[ImageContent(image_base64=img)]))
         try:
             d = parse_json(resp)
         except (ValueError, json.JSONDecodeError):
@@ -178,7 +193,7 @@ async def _dispatch(user_id, task_id, name, args, plan):
         if not ok:
             return {"error": "El usuario rechazó usar la credencial"}
         value = c.get("username", "") if args["field"] == "username" else reveal_secret(c)
-        await hub.send_command(user_id, args["device_id"], "type_text", {"text": value}, 60, source="chat")
+        await hub.send_command(user_id, args["device_id"], "type_text", {"text": value}, 60, source="chat", redact=True)
         await db.credentials.update_one({"id": c["id"]}, {"$set": {"last_used_at": iso()}})
         return {"ok": True, "note": "Escrito (el valor no se muestra)"}
     if name == "remember":
@@ -210,8 +225,14 @@ async def run_chat_task(user_id, task_id, text):
     try:
         history = await db.chat_messages.find({"user_id": user_id}, {"_id": 0}).sort("created_at", -1).to_list(10)
         transcript = "\n".join(f"{m['role']}: {m['content'][:600]}" for m in reversed(history[1:]))
-        chat = llm(task_id, CHAT_SYS + await _context(user_id)).with_tools(TOOLS, tool_choice="auto")
-        msg = UserMessage(text=(f"Conversación previa:\n{transcript}\n\n" if transcript else "") + f"Petición: {text}")
+        eng = await engine(user_id)
+        prompt = (f"Conversación previa:\n{transcript}\n\n" if transcript else "") + f"Petición: {text}"
+        if eng["provider"] == "local":
+            full = await complete(user_id, eng, "Eres KRAI, asistente personal. Responde en español. Con un modelo local no puedes controlar los PCs.", prompt)
+            await users.send(user_id, {"type": "chat", "task_id": task_id, "kind": "delta", "text": full})
+            return
+        chat = llm(task_id, CHAT_SYS + await _context(user_id), eng).with_tools(TOOLS, tool_choice="auto")
+        msg = UserMessage(text=prompt)
         for _ in range(25):
             if await is_stopped(user_id):
                 full += "\n\n[Detenido por la parada de emergencia]"
@@ -277,8 +298,8 @@ Prefiere acciones directas y plugins (action "plugin" con params {{"name","actio
 Todo en español."""
 
 
-async def teach_convert(events: list, explanation: str, name: str, plugins: list) -> dict:
+async def teach_convert(user_id, events: list, explanation: str, name: str, plugins: list) -> dict:
     ev_txt = json.dumps(events[:300], ensure_ascii=False)[:20000]
     prompt = (f"Nombre sugerido: {name or '(elige uno)'}\nPlugins disponibles en el PC: {plugins or 'ninguno'}\n"
               f"Explicación del usuario:\n{explanation or '(sin explicación)'}\n\nEventos grabados:\n{ev_txt}")
-    return parse_json(await llm(new_id(), TEACH_SYS).send_message(UserMessage(text=prompt)))
+    return parse_json(await llm(new_id(), TEACH_SYS, await engine(user_id, False)).send_message(UserMessage(text=prompt)))

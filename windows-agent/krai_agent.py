@@ -110,7 +110,7 @@ class Agent:
         except actions.ActionError as e:
             reply.update(error=str(e), code=e.code)
         except Exception as e:
-            reply.update(error=f"{type(e).__name__}: {e}")
+            reply.update(error=f"Error en el PC ({type(e).__name__}): {str(e)[:160]}")
         self.remember(cid, reply)
         await self.send({"type": "result", "id": cid, **reply})
 

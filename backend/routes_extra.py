@@ -1,4 +1,6 @@
 import base64
+import re
+from urllib.parse import quote
 import hashlib
 import os
 
@@ -19,7 +21,16 @@ _fernet = Fernet(os.environ["CREDENTIALS_KEY"].encode())
 
 
 # ---------- Mi nube ----------
+async def ensure_folders(user_id, folder):
+    parts = [p for p in folder.split("/") if p]
+    for i, name in enumerate(parts):
+        parent = "/" + "/".join(parts[:i]) if i else "/"
+        await db.cloud.update_one({"user_id": user_id, "kind": "folder", "folder": parent, "name": name, "is_deleted": False},
+                                  {"$setOnInsert": {"id": new_id(), "created_at": iso()}}, upsert=True)
+
+
 async def store_cloud_file(user_id, name, data: bytes, ctype, folder="/", source="upload"):
+    await ensure_folders(user_id, folder)
     fid = new_id()
     ext = name.rsplit(".", 1)[-1] if "." in name else "bin"
     res = await run_in_threadpool(_put, f"{APP_NAME}/cloud/{user_id}/{fid}.{ext}", data, ctype or "application/octet-stream")
@@ -59,7 +70,11 @@ class FolderIn(BaseModel):
 
 @router.post("/cloud/folder")
 async def new_folder(body: FolderIn, user_id: str = Depends(uid)):
-    doc = {"id": new_id(), "user_id": user_id, "kind": "folder", "name": body.name.strip("/ ") or "Carpeta",
+    name = body.name.strip("/ ") or "Carpeta"
+    if "/" in name:
+        raise HTTPException(400, "El nombre no puede contener /")
+    await ensure_folders(user_id, body.folder)
+    doc = {"id": new_id(), "user_id": user_id, "kind": "folder", "name": name,
            "folder": body.folder, "is_deleted": False, "created_at": iso()}
     await db.cloud.insert_one(dict(doc))
     doc.pop("_id", None)
@@ -70,14 +85,20 @@ async def new_folder(body: FolderIn, user_id: str = Depends(uid)):
 async def download_cloud(fid: str, user_id: str = Depends(uid)):
     f = await own_cloud(user_id, fid)
     data, _ = await run_in_threadpool(_get, f["storage_path"])
+    ascii_name = f["name"].encode("ascii", "ignore").decode().replace('"', "") or "archivo"
     return Response(data, media_type=f.get("content_type") or "application/octet-stream",
-                    headers={"Content-Disposition": f'inline; filename="{f["name"]}"'})
+                    headers={"Content-Disposition": f"inline; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(f['name'])}"})
 
 
 @router.delete("/cloud/{fid}")
 async def delete_cloud(fid: str, user_id: str = Depends(uid)):
-    await own_cloud(user_id, fid)
-    await db.cloud.update_one({"id": fid}, {"$set": {"is_deleted": True, "deleted_at": iso()}})
+    f = await own_cloud(user_id, fid)
+    stamp = {"$set": {"is_deleted": True, "deleted_at": iso()}}
+    await db.cloud.update_one({"id": fid}, stamp)
+    if f["kind"] == "folder":
+        path = (f["folder"].rstrip("/") + "/" + f["name"])
+        await db.cloud.update_many({"user_id": user_id, "is_deleted": False,
+                                    "folder": {"$regex": f"^{re.escape(path)}(/|$)"}}, stamp)
     return {"ok": True}
 
 

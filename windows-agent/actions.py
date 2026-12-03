@@ -172,7 +172,11 @@ def screenshot(p):
         from PIL import Image
     except ImportError:
         raise ActionError("Faltan componentes de captura (mss/Pillow)")
-    with mss.mss() as s:
+    try:
+        sct = mss.mss()
+    except Exception:
+        raise ActionError("No hay pantalla disponible para capturar")
+    with sct as s:
         raw = s.grab(s.monitors[1])
         img = Image.frombytes("RGB", raw.size, raw.rgb)
     max_w = int(p.get("max_width") or 1600)
@@ -281,15 +285,70 @@ def plugin(p):
     return fn(p.get("params") or {})
 
 
+def _clip():
+    try:
+        import pyperclip
+        return pyperclip
+    except ImportError:
+        raise ActionError("Este PC no tiene acceso al portapapeles")
+
+
 def set_clipboard(p):
-    import pyperclip
-    pyperclip.copy(p.get("text", ""))
+    try:
+        _clip().copy(p.get("text", ""))
+    except ActionError:
+        raise
+    except Exception:
+        raise ActionError("No se pudo escribir en el portapapeles del PC")
     return {"ok": True}
 
 
 def get_clipboard(_):
-    import pyperclip
-    return {"text": pyperclip.paste() or ""}
+    try:
+        return {"text": _clip().paste() or ""}
+    except ActionError:
+        raise
+    except Exception:
+        raise ActionError("No se pudo leer el portapapeles del PC")
+
+
+LOCAL_SERVERS = {"ollama": "http://127.0.0.1:11434", "lmstudio": "http://127.0.0.1:1234"}
+
+
+def _http_json(url, body=None, timeout=5):
+    import json
+    import urllib.request
+    req = urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Content-Type": "application/json"}, method="POST" if body is not None else "GET")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def detect_models(_):
+    models = []
+    try:
+        for m in _http_json(LOCAL_SERVERS["ollama"] + "/api/tags").get("models", []):
+            models.append({"server": "ollama", "name": m["name"], "size": m.get("size")})
+    except Exception:
+        pass
+    try:
+        for m in _http_json(LOCAL_SERVERS["lmstudio"] + "/v1/models").get("data", []):
+            models.append({"server": "lmstudio", "name": m["id"]})
+    except Exception:
+        pass
+    return {"models": models}
+
+
+def local_chat(p):
+    msgs = [{"role": "system", "content": p.get("system", "")}, {"role": "user", "content": p.get("prompt", "")}]
+    try:
+        if p.get("server") == "lmstudio":
+            r = _http_json(LOCAL_SERVERS["lmstudio"] + "/v1/chat/completions", {"model": p["model"], "messages": msgs}, 280)
+            return {"text": r["choices"][0]["message"]["content"]}
+        r = _http_json(LOCAL_SERVERS["ollama"] + "/api/chat", {"model": p["model"], "messages": msgs, "stream": False}, 280)
+        return {"text": r["message"]["content"]}
+    except Exception as e:
+        raise ActionError(f"El modelo local no respondió: {str(e)[:120]}")
 
 
 def list_plugins(_):
@@ -299,7 +358,7 @@ def list_plugins(_):
 HANDLERS = {f.__name__: f for f in [sys_info, list_dir, copy, move, delete, mkdir, list_processes, check_program, open_app,
                                     close_app, screenshot, mouse_click, type_text, hotkey, scroll, run_command, file_hash,
                                     read_chunk, write_chunk, finalize_file, record_start, record_stop, plugin, list_plugins,
-                                    set_clipboard, get_clipboard]}
+                                    set_clipboard, get_clipboard, detect_models, local_chat]}
 
 
 def run(action, params):

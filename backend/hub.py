@@ -54,7 +54,7 @@ class AgentHub:
             except Exception:
                 pass
 
-    async def send_command(self, user_id, device_id, action, params=None, timeout=60, request_id=None, source="manual"):
+    async def send_command(self, user_id, device_id, action, params=None, timeout=60, request_id=None, source="manual", redact=False):
         if await is_stopped(user_id):
             raise CommandError("Parada de emergencia activa. Pulsa Reanudar para continuar.", "stopped")
         if request_id:
@@ -67,7 +67,7 @@ class AgentHub:
         if not conn or conn["user_id"] != user_id:
             raise AgentOffline("El PC no está conectado.")
         cid = new_id()
-        cmd = {"id": cid, "user_id": user_id, "device_id": device_id, "action": action, "params": params or {},
+        cmd = {"id": cid, "user_id": user_id, "device_id": device_id, "action": action, "params": {"text": "***"} if redact else (params or {}),
                "request_id": request_id, "source": source, "status": "sent", "created_at": iso()}
         try:
             await db.commands.insert_one(dict(cmd))
@@ -91,7 +91,7 @@ class AgentHub:
         await db.commands.update_one({"id": cid}, {"$set": {"status": "ok" if ok else "error", "result": stored,
                                                             "error": msg.get("error"), "done_at": iso()}})
         if action not in QUIET or (not ok and source != "final"):
-            await log_activity(user_id, "command", f"{action}", str(params or {})[:300], device_id,
+            await log_activity(user_id, "command", f"{action}", "***" if redact else str(params or {})[:300], device_id,
                                "ok" if ok else "failed", {"source": source, "error": msg.get("error")})
         if not ok:
             raise CommandError(msg.get("error") or "Error en el PC", msg.get("code"))

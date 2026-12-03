@@ -24,7 +24,7 @@ export default function Credentials() {
   };
   return (
     <div>
-      <PageHeader eyebrow="Enlaces externos · cifradas" title="Credenciales">
+      <PageHeader eyebrow="Seguridad · cifradas" title="Credenciales">
         <Button onClick={() => setEdit({ ...EMPTY })} className="bg-[#C6F432] text-[#090A0C]" data-testid="credential-new-btn"><Plus className="h-4 w-4 mr-1" />Nueva</Button>
       </PageHeader>
       <p className="text-sm text-slate-400 -mt-4 mb-6 max-w-2xl">Las contraseñas se guardan cifradas y nunca se muestran. El agente solo puede escribirlas en un PC después de que apruebes cada uso.</p>

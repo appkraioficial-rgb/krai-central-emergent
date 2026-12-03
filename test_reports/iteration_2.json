@@ -1,0 +1,51 @@
+{
+  "summary": "Iteration 2: tested the new Transferencias hub (Mi nube, Envios, Portapapeles, Captura), Credenciales and Enlaces externos, on backend (new pytest file, 17 tests) and UI (Playwright, desktop 1920 + mobile 390). Almost everything works: upload, download, folders and breadcrumbs, soft delete, sending a cloud file to a PC (file lands in /root/kt/files), bringing a file from a PC (SHA verified), PC-to-PC transfer (COMPLETADA, SHA-256 verificado), clipboard text/link/image with live list updates and delete, capture with pen, rect, undo and save to cloud, credential CRUD with the password never sent back (stored Fernet-encrypted; editing with an empty password keeps the secret), the connection links (target=_blank), and the sidebar and mobile 'Más' sheet. Auth (401) and isolation between two users (404) are correct. Bugs found: (1) HIGH: saved captures (/Capturas) and clipboard images (/Portapapeles) cannot be seen in Mi nube, because no folder record is created for those folders. (2) Downloading a file whose name has non-latin-1 characters (emoji, CJK) returns 500. (3) SECURITY: type_credential sends the decrypted password as type_text params, and hub.send_command stores those params in plain text in db.commands. The type_credential chat tool was not run with the real LLM (skipped as optional); only its code was reviewed.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/cloud/upload (folder=/Capturas) and POST /api/clipboard/image (folder=/Portapapeles)", "issue": "The files are stored with folder='/Capturas' or '/Portapapeles', but no kind='folder' record is ever created. GET /api/cloud?folder=/ only lists folder records, so these files cannot be reached from the Mi nube UI. Verified in the DB: the capture file existed in /Capturas, and no Capturas folder appeared at the root.", "priority": "HIGH"},
+      {"endpoint": "chat tool type_credential (ai.py:181) -> hub.send_command", "issue": "The decrypted password goes into type_text params, and send_command inserts those params into db.commands in plain text. This defeats the encryption at rest. Redact params for type_text when source is a credential (e.g. store {'text':'***'}).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/cloud/{id}/download", "issue": "Returns 500 (UnicodeEncodeError latin-1 in the header) when the filename has emoji or CJK characters. A '\"' in the name also breaks the header. Use RFC 5987: filename*=UTF-8''<urlquoted> plus an ASCII fallback."},
+      {"endpoint": "DELETE /api/cloud/{id} (folder)", "issue": "Soft-deleting a folder leaves its child files and subfolders active, so they become orphans that can no longer be reached. Folder names that contain '/' in the middle are not rejected either."},
+      {"endpoint": "POST /api/clipboard/{cid}/to-pc, from-pc and screenshot errors", "issue": "Raw English agent exceptions reach the Spanish UI as-is (e.g. a long PyperclipException text, 'ScreenShotError: $DISPLAY not set.'). Expected on Linux, but these should be mapped to short Spanish messages."},
+      {"endpoint": "POST /api/clipboard/image", "issue": "No size limit (unlike cloud upload, which caps at 200 MB). Deleting a clipboard image item leaves its cloud file behind."},
+      {"endpoint": "DELETE /api/credentials/{id}, DELETE /api/clipboard/{id}", "issue": "Return 200 even when the id does not exist or belongs to another user. No data leaks, but they should return 404."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Cloud list", "issue": "data-testid cloud-item-<name> is not unique when two files share a name, for example after 'Traer de un PC' twice. Consider cloud-item-<id>.", "selector": "[data-testid^=cloud-item-]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Capture -> Guardar en Mi nube -> open Mi nube", "issue": "The 'Guardada en Mi nube / Capturas' toast appears, but no Capturas folder shows in Mi nube (backend folder record missing).", "affected_selectors": ["capture-save-cloud-btn", "cloud-item-Capturas"]}
+    ],
+    "design_issues": [
+      {"screen": "Credenciales", "issues": ["The eyebrow reads 'Enlaces externos · cifradas', which is confusing on the Credentials page"]},
+      {"screen": "Portapapeles error toast", "issues": ["A very long English exception fills the toast"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_krai_extra.py", "/app/test_reports/pytest/pytest_extra.xml"],
+  "action_items": [
+    "Create or ensure folder records for /Capturas and /Portapapeles (upsert in store_cloud_file when folder != '/'), or list virtual folders derived from distinct file.folder values",
+    "Redact credential values from db.commands params in type_credential (never persist plaintext passwords)",
+    "Fix Content-Disposition for non-latin-1 filenames in download_cloud (RFC 5987 filename*)",
+    "Cascade the soft delete to folder contents; reject '/' inside folder names",
+    "Translate or shorten agent error messages (pyperclip, screenshot) for the toasts",
+    "Change the Credenciales page eyebrow"
+  ],
+  "critical_code_review_comments": [
+    "routes_extra.store_cloud_file never creates parent folder documents, so files in non-root folders that were not created through the UI are invisible",
+    "hub.send_command persists full params, including secrets typed by type_credential",
+    "type_credential does not check that device_id is the user's device before asking for confirmation (send_command does reject other users' devices, so this is low risk)",
+    "pc_to_cloud buffers up to 200 MB in memory per request, which is acceptable for now",
+    "clip_to_pc returns 400 for a missing item instead of 404"
+  ],
+  "updated_files": ["/app/backend/tests/test_krai_extra.py"],
+  "success_rate": {"backend": "94% (16/17 new; full suite 43/44)", "frontend": "92% (all flows work except Capturas not visible in Mi nube)"},
+  "seed_data_creation": "None kept. All TEST_ cloud files, folders, clipboard items, credentials and PC files (/root/kt/files/TEST_*, copia2.raw) were deleted by id. Pre-existing user data (n.txt, the 'Adobe' credential, the https://example.com clip) was left untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "test_credentials": "From /app/memory/test_credentials.md; worked. Clerk tickets are single-use, so generate a new one per browser session.",
+  "context_for_next_testing_agent": "Run pytest /app/backend/tests/ (the pytest.ini uses xdist). test_krai_extra.py::test_unicode_filename_download fails until the Content-Disposition fix. PC Prueba agent pid runs in the pod; screenshot and clipboard fail on Linux as expected. Re-verify that /Capturas and /Portapapeles appear in Mi nube after the fix, and that db.commands has no plaintext for type_text from type_credential."
+}

@@ -118,7 +118,7 @@ export default function CloudPage() {
       {data && data.length === 0 && <Empty title="Carpeta vacía">Sube archivos desde este dispositivo o tráelos de un PC.</Empty>}
       <div className="panel divide-y divide-[#1B2232]" data-testid="cloud-list">
         {(data || []).map((f) => (
-          <div key={f.id} className="flex items-center gap-3 p-3 group" data-testid={`cloud-item-${f.name}`}>
+          <div key={f.id} className="flex items-center gap-3 p-3 group" data-testid={`cloud-item-${f.id}`} data-name={f.name}>
             {f.kind === "folder" ? <Folder className="h-4 w-4 text-[#C6F432]" /> : <Cloud className="h-4 w-4 text-slate-500" />}
             <button className="flex-1 text-left truncate text-sm" onClick={() => (f.kind === "folder" ? setFolder(`${folder === "/" ? "" : folder}/${f.name}`) : download(f))}>{f.name}</button>
             <span className="hidden sm:block font-mono text-[11px] text-slate-500">{fmtSize(f.size)} {fmtDate(f.created_at)}</span>

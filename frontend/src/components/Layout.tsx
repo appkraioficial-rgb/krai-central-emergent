@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { UserButton } from "@clerk/react";
 import {
-  Activity, ArrowLeftRight, Bell, Bot, CalendarClock, Cpu, GraduationCap, KeyRound, LayoutGrid, Link2, Menu, MonitorSmartphone, Sparkles,
+  Activity, ArrowLeftRight, Bell, Bot, BrainCircuit, CalendarClock, Cpu, GraduationCap, KeyRound, LayoutGrid, Link2, Menu, MonitorSmartphone, Sparkles,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useLive } from "@/lib/live";
@@ -16,6 +16,7 @@ export const NAV = [
   { to: "/dispositivos", label: "Dispositivos", icon: MonitorSmartphone, id: "devices" },
   { to: "/habilidades", label: "Habilidades", icon: Sparkles, id: "skills-library" },
   { to: "/ensenar", label: "Enseñar", icon: GraduationCap, id: "teach-mode" },
+  { to: "/motores", label: "Motores IA", icon: BrainCircuit, id: "engines" },
   { to: "/archivos", label: "Transferencias", icon: ArrowLeftRight, id: "files" },
   { to: "/tareas", label: "Tareas programadas", icon: CalendarClock, id: "schedules" },
   { to: "/actividad", label: "Seguridad y registro", icon: Activity, id: "security-logs" },

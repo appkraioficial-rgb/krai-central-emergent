@@ -22,6 +22,7 @@ import Capture from "@/pages/Capture";
 import Credentials from "@/pages/Credentials";
 import Connections from "@/pages/Connections";
 import Transfers from "@/pages/Transfers";
+import Engines from "@/pages/Engines";
 
 function Private() {
   return (
@@ -55,6 +56,7 @@ export default function App() {
             <Route path="/tareas" element={<Schedules />} />
             <Route path="/ejecuciones/:id" element={<RunDetail />} />
             <Route path="/actividad" element={<Activity />} />
+            <Route path="/motores" element={<Engines />} />
             <Route path="/archivos" element={<FilesHub />} />
             <Route path="/nube" element={<CloudPage />} />
             <Route path="/envios" element={<Transfers />} />

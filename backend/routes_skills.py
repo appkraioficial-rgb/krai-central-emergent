@@ -214,7 +214,7 @@ async def teach(body: TeachIn, user_id: str = Depends(uid)):
     if not body.events and not body.explanation.strip():
         raise HTTPException(400, "Graba la tarea o explícala con texto o voz")
     try:
-        data = await teach_convert(body.events, body.explanation, body.name, plugins)
+        data = await teach_convert(user_id, body.events, body.explanation, body.name, plugins)
     except Exception as e:
         raise HTTPException(502, f"No se pudo convertir la grabación: {e}")
     return await create_skill_doc(user_id, data, "teach")

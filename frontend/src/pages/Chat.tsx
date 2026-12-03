@@ -84,7 +84,7 @@ export default function Chat() {
   };
   return (
     <div>
-      <PageHeader eyebrow="Claude Sonnet 4.6 · plan por pasos" title="Agente">
+      <PageHeader eyebrow="Plan por pasos · motor en Motores IA" title="Agente">
         <Button variant="outline" size="sm" onClick={async () => { await api.delete("/chat/messages"); reload(); }} data-testid="chat-clear-btn"><Trash2 className="h-4 w-4 mr-1" />Limpiar</Button>
       </PageHeader>
       <div className="grid lg:grid-cols-12 gap-4">
