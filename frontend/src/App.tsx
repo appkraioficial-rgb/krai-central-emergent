@@ -9,7 +9,7 @@ import AuthShell from "@/components/AuthShell";
 import Dashboard from "@/pages/Dashboard";
 import Devices from "@/pages/Devices";
 import DeviceControl from "@/pages/DeviceControl";
-import Chat from "@/pages/Chat";
+import Agent from "@/pages/Agent";
 import Skills from "@/pages/Skills";
 import SkillEditor from "@/pages/SkillEditor";
 import Teach from "@/pages/Teach";
@@ -51,7 +51,7 @@ export default function App() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/dispositivos" element={<Devices />} />
             <Route path="/pc/:id" element={<DeviceControl />} />
-            <Route path="/chat" element={<Chat />} />
+            <Route path="/chat" element={<Agent />} />
             <Route path="/habilidades" element={<Skills />} />
             <Route path="/habilidades/:id" element={<SkillEditor />} />
             <Route path="/ensenar" element={<Teach />} />

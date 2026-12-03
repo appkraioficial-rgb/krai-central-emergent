@@ -220,10 +220,10 @@ async def _dispatch(user_id, task_id, name, args, plan):
     return {"error": "herramienta desconocida"}
 
 
-async def run_chat_task(user_id, task_id, text):
+async def run_chat_task(user_id, task_id, text, thread_id=None, attachments=None):
     plan, full, started, used_tools, eng_kind = [], "", time.time(), False, "cloud"
     try:
-        history = await db.chat_messages.find({"user_id": user_id}, {"_id": 0}).sort("created_at", -1).to_list(10)
+        history = await db.chat_messages.find({"user_id": user_id, "thread_id": thread_id}, {"_id": 0}).sort("created_at", -1).to_list(10)
         transcript = "\n".join(f"{m['role']}: {m['content'][:600]}" for m in reversed(history[1:]) if m.get("engine") != "local")
         eng = await engine(user_id)
         prompt = (f"Conversación previa:\n{transcript}\n\n" if transcript else "") + f"Petición: {text}"
@@ -236,7 +236,8 @@ async def run_chat_task(user_id, task_id, text):
             await users.send(user_id, {"type": "chat", "task_id": task_id, "kind": "delta", "text": full})
             return
         chat = llm(task_id, CHAT_SYS + await _context(user_id), eng).with_tools(TOOLS, tool_choice="auto")
-        msg = UserMessage(text=prompt)
+        files_txt, images = await attachment_context(user_id, attachments or [])
+        msg = UserMessage(text=prompt + files_txt, **({"file_contents": images} if images else {}))
         for _ in range(25):
             if await is_stopped(user_id):
                 full += "\n\n[Detenido por la parada de emergencia]"
@@ -278,8 +279,32 @@ async def run_chat_task(user_id, task_id, text):
         if not plan and used_tools:
             plan = [{"title": text[:90], "status": "done", "note": ""}]
         await db.chat_messages.insert_one({"id": new_id(), "user_id": user_id, "role": "assistant", "content": full.strip(),
-                                           "plan": plan, "engine": eng_kind, "task_id": task_id, "created_at": iso()})
-        await users.send(user_id, {"type": "chat", "task_id": task_id, "kind": "done", "text": full.strip(), "plan": plan})
+                                           "plan": plan, "engine": eng_kind, "task_id": task_id, "thread_id": thread_id, "created_at": iso()})
+        await db.threads.update_one({"id": thread_id}, {"$set": {"updated_at": iso()}})
+        await users.send(user_id, {"type": "chat", "task_id": task_id, "thread_id": thread_id, "kind": "done", "text": full.strip(), "plan": plan})
+
+
+TEXT_EXT = (".txt", ".md", ".csv", ".json", ".xml", ".html", ".py", ".js", ".ts", ".log", ".ini", ".yaml", ".yml", ".sql", ".css")
+
+
+async def attachment_context(user_id, ids):
+    """Text files go inline, images go to vision; other files are referenced so the agent can send them to a PC."""
+    from starlette.concurrency import run_in_threadpool
+    from core import _get
+    import base64
+    txt, images = "", []
+    for f in await db.cloud.find({"user_id": user_id, "id": {"$in": ids[:10]}, "is_deleted": False}).to_list(10):
+        name, ctype = f["name"], f.get("content_type") or ""
+        if ctype.startswith("image/") and f["size"] < 5 * 1024 * 1024:
+            data, _ = await run_in_threadpool(_get, f["storage_path"])
+            images.append(ImageContent(image_base64=base64.b64encode(data).decode()))
+            txt += f"\n[Imagen adjunta: {name}]"
+        elif name.lower().endswith(TEXT_EXT) and f["size"] < 2 * 1024 * 1024:
+            data, _ = await run_in_threadpool(_get, f["storage_path"])
+            txt += f"\n\n[Archivo adjunto {name}]\n{data.decode('utf-8', 'ignore')[:20000]}"
+        else:
+            txt += f"\n[Archivo adjunto {name} ({f['size']} bytes) guardado en Mi nube, id {f['id']}]"
+    return txt, images
 
 
 # ---------- Teach mode ----------

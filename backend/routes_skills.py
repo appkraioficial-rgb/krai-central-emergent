@@ -235,34 +235,7 @@ async def transcribe(file: UploadFile = File(...), user_id: str = Depends(uid)):
     return {"text": resp.text}
 
 
-# ---------- Chat & memory ----------
-class ChatIn(BaseModel):
-    text: str
-
-
-@router.post("/chat")
-async def chat(body: ChatIn, user_id: str = Depends(uid)):
-    if not body.text.strip():
-        raise HTTPException(400, "Mensaje vacío")
-    task_id = new_id()
-    await db.chat_messages.insert_one({"id": new_id(), "user_id": user_id, "role": "user", "content": body.text,
-                                       "task_id": task_id, "created_at": iso()})
-    CHAT_TASKS[task_id] = asyncio.create_task(run_chat_task(user_id, task_id, body.text))
-    return {"task_id": task_id}
-
-
-@router.get("/chat/messages")
-async def chat_messages(user_id: str = Depends(uid)):
-    msgs = await db.chat_messages.find({"user_id": user_id}, {"_id": 0}).sort("created_at", -1).to_list(60)
-    return list(reversed(msgs))
-
-
-@router.delete("/chat/messages")
-async def clear_chat(user_id: str = Depends(uid)):
-    await db.chat_messages.delete_many({"user_id": user_id})
-    return {"ok": True}
-
-
+# ---------- Memory ----------
 @router.get("/memory")
 async def memory(user_id: str = Depends(uid)):
     return await db.memory.find({"user_id": user_id}, {"_id": 0}).sort("at", -1).to_list(200)

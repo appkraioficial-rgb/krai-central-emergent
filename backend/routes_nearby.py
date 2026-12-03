@@ -145,10 +145,11 @@ async def alexa_hook(token: str, request: Request):
         await emergency_stop(user_id=user_id)
         return _say("Hecho. He detenido todo. Para reanudar, pulsa Reanudar en la app.")
     from ai import CHAT_TASKS, run_chat_task
-    task_id = new_id()
+    from routes_threads import thread_for
+    task_id, thread_id = new_id(), await thread_for(user_id, "Alexa")
     await db.chat_messages.insert_one({"id": new_id(), "user_id": user_id, "role": "user", "content": f"(Alexa) {orden}",
-                                       "task_id": task_id, "created_at": iso()})
-    task = asyncio.create_task(run_chat_task(user_id, task_id, orden))
+                                       "task_id": task_id, "thread_id": thread_id, "created_at": iso()})
+    task = asyncio.create_task(run_chat_task(user_id, task_id, orden, thread_id))
     CHAT_TASKS[task_id] = task
     try:
         await asyncio.wait_for(asyncio.shield(task), 7.0)

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { UserButton } from "@clerk/react";
 import {
@@ -9,6 +9,7 @@ import { useLive } from "@/lib/live";
 import StopButton from "./StopButton";
 import ConfirmationsDock from "./ConfirmationsDock";
 import NoticesBell from "./NoticesBell";
+import WakeWord from "./WakeWord";
 
 export const NAV = [
   { to: "/", label: "Centro de mando", icon: LayoutGrid, id: "dashboard" },
@@ -42,6 +43,12 @@ function Brand() {
 export default function Layout() {
   const { connected } = useLive();
   const [more, setMore] = useState(false);
+  const [wakeV, setWakeV] = useState(0);
+  useEffect(() => {
+    const f = () => setWakeV((v) => v + 1);
+    window.addEventListener("krai-wake-config", f);
+    return () => window.removeEventListener("krai-wake-config", f);
+  }, []);
   const navigate = useNavigate();
   return (
     <div className="min-h-screen flex">
@@ -96,6 +103,7 @@ export default function Layout() {
         </SheetContent>
       </Sheet>
       <ConfirmationsDock />
+      <WakeWord key={wakeV} />
     </div>
   );
 }
